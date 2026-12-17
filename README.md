@@ -9,8 +9,23 @@ _Deux ou trois phrases : le problème, la solution, pour qui._
 ## Lancer le projet
 
 ```bash
-# Comment installer et démarrer, en 5 lignes maximum
+# 1. Les données (non versionnées) : déposer les 5 CSV dans data/ — voir data/README.md
+cd backend
+python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
+cp .env.example .env
+.venv/bin/uvicorn app.main:app --reload --port 8000
 ```
+
+API : http://localhost:8000/api/v1 · Documentation interactive : http://localhost:8000/docs
+Deux comptes de démonstration : `demo_manager` (MAG_01) et `demo_central` (vue consolidée),
+mot de passe `motdepasse_demo` (surchargeable dans `.env`).
+
+Tests du contrat : `cd backend && .venv/bin/python -m pytest tests -q`
+
+État actuel : contrat figé, socle transverse en place (`/stores`, `/meta/freshness`), cascade de
+disponibilité niveaux 1 à 3, recherche et fiche pièce, équivalences, et le cycle de vie des
+propositions (création depuis une trace, validation ou rejet humain). Restent en stubs (501) :
+alertes, stock dormant, prévisions et l'agent Oreus.
 
 ## Publier sur le site du hackathon
 

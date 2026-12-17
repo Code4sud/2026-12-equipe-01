@@ -1,7 +1,15 @@
 .env
 .env.*
+!.env.example
 node_modules/
 dist/
 __pycache__/
 .venv/
 .DS_Store
+
+# Jay (empreinte locale)
+Jay/
+
+# Données du hackathon : jamais dans un dépôt public (voir data/README.md)
+data/*
+!data/README.md
