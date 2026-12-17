@@ -13,8 +13,8 @@ info:
     - **Une personne décide.** Aucune route n'exécute un achat ou un transfert. Le périmètre s'arrête à la
       **proposition** : l'utilisateur la valide ou la rejette, et la décision est horodatée et tracée.
       La réponse du magasin cédant et la suite logistique sont hors cadre.
-    - **Aucune invention.** Tout chiffre renvoyé est calculé par le moteur déterministe sur les CSV
-      consolidés, jamais par le modèle de langage.
+    - **Aucune invention.** Tout chiffre renvoyé est calculé par le moteur déterministe sur la base
+      PostgreSQL (peuplée depuis les CSV consolidés), jamais par le modèle de langage.
     - **Transparence.** Toute réponse calculée contient un bloc `meta` (date des données, sources,
       version des règles) et, pour les recommendations, le détail du calcul.
     - **IA maîtrisée.** L'assistant n'utilise que la plateforme et le SDK Oreus ; il est en lecture seule.
@@ -29,9 +29,9 @@ info:
 
     ## Conventions
     - Base : `/api/v1`, JSON UTF-8. Naming en anglais partout (chemins, champs, schémas, `operationId`), documentation en français.
-    - Les en-têtes des CSV sources restent en français (`id_magasin`, `pmp_euro`, `quantite_min_commande`) :
+    - Les noms des colonnes sources restent en français (`id_magasin`, `pmp_euro`, `quantite_min_commande`) :
       la couche persistance les mappe vers les champs anglais du contrat (`store_id`,
-      `weighted_avg_cost_eur`, `min_order_quantity`). Le client ne voit jamais un en-tête CSV.
+      `weighted_avg_cost_eur`, `min_order_quantity`). Le client ne voit jamais un nom de colonne source.
     - Pagination : `page` (à partir de 1) et `page_size` (50 par défaut, 200 maximum).
     - Priorités (extension `x-priority`) : P0 socle et cascade, P1 ruptures et dormants, P2 assistant,
       P3 prévisions, Optionnel.

@@ -14,4 +14,4 @@ brief) et déposez les cinq fichiers à la racine de ce dossier :
 | `referentiel_magasins.csv` | délai et coût d'un transfert entre magasins |
 | `catalogue_fournisseurs.csv` | prix HT, délai, quantité minimale, disponibilité |
 
-Le backend lit ce dossier via `DATA_DIR` (défaut : `../data` depuis `backend/`, soit ce dossier).
+Ces CSV servent à peupler la base PostgreSQL via le conteneur `init` (`docker compose run --rm init --reset`). Le backend ne les lit plus directement : il interroge la base (`DATABASE_URL` dans `backend/.env`).

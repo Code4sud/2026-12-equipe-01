@@ -7,8 +7,8 @@
 # Variables surchargeables : FRONTEND_PORT (8080), POSTGRES_PORT (5432),
 # STOCK_IA_DATA_DIR (./data).
 #
-# Les données métier de l'API restent lues depuis les CSV (data/) : PostgreSQL
-# sert de base de contrôle (contrôle de santé, vues de réconciliation).
+# Les données métier de l'API sont lues dans PostgreSQL, peuplée depuis les CSV
+# (data/) par le conteneur `init` : le backend ne lit plus les CSV directement.
 
 services:
   # ---------------------------------------------------------------------
