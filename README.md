@@ -22,8 +22,10 @@ mot de passe `motdepasse_demo` (surchargeable dans `.env`).
 
 Tests du contrat : `cd backend && .venv/bin/python -m pytest tests -q`
 
-État actuel : **contrat figé, routes en stubs** (501 `not_implemented`). Le moteur déterministe
-(cascade, alertes, dormants, prévisions) et l'agent Oreus restent à implémenter.
+État actuel : contrat figé, socle transverse en place (`/stores`, `/meta/freshness`), cascade de
+disponibilité niveaux 1 à 3, recherche et fiche pièce, équivalences, et le cycle de vie des
+propositions (création depuis une trace, validation ou rejet humain). Restent en stubs (501) :
+alertes, stock dormant, prévisions et l'agent Oreus.
 
 ## Publier sur le site du hackathon
 
