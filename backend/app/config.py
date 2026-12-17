@@ -5,9 +5,13 @@ import os
 
 from .schemas.models import Role, User
 
-RULES_VERSION = "1.0"
+RULES_VERSION = "1.1"
 # Reference formulas from the brief, served by GET /config/rules.
 SECURITY_COEFFICIENT = 1.5
+# Rolling window (days) used for avg_daily_consumption of the safety stock.
+CONSUMPTION_WINDOW_DAYS = 180
+# Value of one day of wait (EUR), used to break transfer vs purchase conflicts.
+TIME_VALUE_PER_DAY_EUR = 5.0
 # Keys mirror the fields of the contract model `SupplierScoreWeights`.
 SCORE_WEIGHTS = {"price": 0.6, "lead_time": 0.3, "availability": 0.1}
 DORMANT_THRESHOLDS_MONTHS = [6, 12, 24]

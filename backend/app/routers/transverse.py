@@ -6,24 +6,31 @@ from typing import Annotated
 from fastapi import APIRouter, Depends
 
 from ..config import (
+    CONSUMPTION_WINDOW_DAYS,
     DEMO_PASSWORDS,
     DEMO_USERS,
     DORMANT_THRESHOLDS_MONTHS,
     RULES_VERSION,
     SCORE_WEIGHTS,
     SECURITY_COEFFICIENT,
+    TIME_VALUE_PER_DAY_EUR,
 )
 from ..deps import CurrentUser, ERR_401, ERR_403, ERR_404, error_responses, get_current_user
-from ..errors import ApiError, not_implemented
+from ..errors import ApiError
+from ..persistence import csv_store as store
 from ..persistence.health import check_database
 from ..schemas.models import (
     ComponentState,
     Error,
+    FileFreshness,
     FormulaRule,
     Freshness,
     Health,
     LoginRequest,
     LoginResponse,
+    Meta,
+    Role,
+    Store,
     StoreList,
     SupplierScoreWeights,
     RulesConfig,
@@ -83,7 +90,25 @@ def get_me(user: Annotated[User, Depends(get_current_user)]) -> User:
     responses=error_responses(ERR_401),
 )
 def list_stores(user: CurrentUser) -> StoreList:
-    raise not_implemented("listMagasins")
+    """All stores for a central manager, own store only for a store manager."""
+    rows = store.load_stores()
+    if user.role is Role.STORE_MANAGER:
+        rows = [row for row in rows if row.store_id == user.store_id]
+    return StoreList(
+        meta=Meta(
+            data_date=store.data_date(),
+            sources=store.sources(),
+            rules_version=RULES_VERSION,
+        ),
+        items=[
+            Store(
+                store_id=row.store_id,
+                internal_transfer_days=row.internal_transfer_days,
+                estimated_shipping_cost=row.estimated_shipping_cost,
+            )
+            for row in rows
+        ],
+    )
 
 
 @router.get(
@@ -94,7 +119,12 @@ def list_stores(user: CurrentUser) -> StoreList:
     responses=error_responses(ERR_401),
 )
 def get_freshness(user: CurrentUser) -> Freshness:
-    raise not_implemented("getFreshness")
+    return Freshness(
+        files=[
+            FileFreshness(file=name, data_date=value)
+            for name, value in store.freshness()
+        ]
+    )
 
 
 @router.get(
@@ -118,11 +148,22 @@ def get_rules(user: CurrentUser) -> RulesConfig:
             ),
             FormulaRule(
                 name="transferable_quantity",
-                expression="max(0, available_stock - safety_stock)",
+                expression="max(0, available_stock - max(safety_stock, min_threshold))",
             ),
             FormulaRule(
                 name="coverage_days",
                 expression="available_stock / max(0.01, avg_daily_consumption)",
+            ),
+            FormulaRule(
+                name="consumption_window",
+                expression=f"avg_daily_consumption over {CONSUMPTION_WINDOW_DAYS} rolling days before data_date",
+            ),
+            FormulaRule(
+                name="full_cost_tiebreak",
+                expression=(
+                    "full_cost = option_cost + days * "
+                    f"{TIME_VALUE_PER_DAY_EUR} EUR per day"
+                ),
             ),
             FormulaRule(
                 name="supplier_score",
