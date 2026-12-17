@@ -1,0 +1,24 @@
+const fs=require('node:fs');
+const vm=require('node:vm');
+const path=require('node:path');
+const assert=require('node:assert/strict');
+const ctx=vm.createContext({});
+for(const name of ['dashboard.js','dormants.js','assistant.js'])vm.runInContext(fs.readFileSync(path.join(__dirname,'..',name),'utf8'),ctx);
+vm.runInContext("const euro=n=>new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR'}).format(n)",ctx);
+function ask(question,profile={role:'central'}){return JSON.parse(vm.runInContext(`JSON.stringify(answerStockQuestion(${JSON.stringify(question)},${JSON.stringify(profile)}))`,ctx));}
+const total=ask('Combien de pièces sont disponibles ?');assert(total.body.includes('56 pièce'));assert(total.calculation.includes('= 56'));assert(total.source.includes('17/12/2026'));
+const manager={role:'responsable',store:'MAG_01'};
+const local=ask('Mes stocks',manager);assert(local.body.includes('12 pièce'));assert(!local.calculation.includes('MAG_02/'));
+assert(ask('Stocks MAG_03',manager).body.includes('limité'));
+assert(ask('Mes alertes',manager).body.includes('2 alerte'));
+assert(ask('Alertes MAG_03').body.includes('1 alerte'));
+assert(ask('Stocks moto disponibles').body.includes('20 pièce'));
+assert(ask('Stock AUTO-018 MAG_02').body.includes('12 pièce'));
+const dormant=ask('Valeur des stocks dormants depuis 24 mois');assert(dormant.body.includes('114'));assert(!dormant.body.includes('MOTO-001'));
+assert(ask('Dormants',manager).body.includes('114'));
+assert(ask('Bonjour').calculation.includes('Aucun calcul'));
+assert(ask('<script>alert(1)</script>').calculation.includes('Aucun calcul'));
+assert(ask('Stocks MAG_04').body.includes('ne figure pas'));
+assert(ask('Alertes des filtres').body.includes('0 alerte'));
+assert(!ask('Dormants des filtres').body.includes('MOTO-001'));
+console.log('OK : données partagées, périmètres des rôles, filtres, sources, calculs et question non reconnue.');

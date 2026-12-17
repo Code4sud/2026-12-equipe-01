@@ -1,6 +1,6 @@
 # Publie la démo sur GitHub Pages à chaque push sur main.
 # - s'il y a un package.json avec un script "build" : npm ci, npm run build, publication de dist/
-# - sinon : publication de la racine du dépôt (index.html)
+# - sinon : publication du dossier frontend/ (index.html)
 name: Publier la démo
 on:
   push:
@@ -28,7 +28,7 @@ jobs:
             npm ci && npm run build
             echo "dir=dist" >> "$GITHUB_OUTPUT"
           else
-            echo "dir=." >> "$GITHUB_OUTPUT"
+            echo "dir=frontend" >> "$GITHUB_OUTPUT"
           fi
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3

@@ -1,0 +1,1705 @@
+openapi: 3.1.0
+info:
+  title: STOCK-IA API
+  version: 1.2.0
+  summary: API du démonstrateur STOCK-IA (hackathon, garages auto/moto du ministère de l'Intérieur).
+  description: |
+    Contrat d'interface du démonstrateur **STOCK-IA** : aide à la décision pour la mutualisation des
+    pièces détachées de garages auto et moto (sujet 2 du brief hackathon Oreus, porté par le SGAMI Sud).
+
+    **Source de référence : le brief hackathon.** En cas d'écart avec le cahier des charges, le brief prévaut.
+
+    ## Principes
+    - **Une personne décide.** Aucune route n'exécute un achat ou un transfert. Le périmètre s'arrête à la
+      **proposition** : l'utilisateur la valide ou la rejette, et la décision est horodatée et tracée.
+      La réponse du magasin cédant et la suite logistique sont hors cadre.
+    - **Aucune invention.** Tout chiffre renvoyé est calculé par le moteur déterministe sur les CSV
+      consolidés, jamais par le modèle de langage.
+    - **Transparence.** Toute réponse calculée contient un bloc `meta` (date des données, sources,
+      version des règles) et, pour les recommendations, le détail du calcul.
+    - **IA maîtrisée.** L'assistant n'utilise que la plateforme et le SDK Oreus ; il est en lecture seule.
+
+    ## Profils
+    - `store_manager` : limité à son propre magasin.
+    - `central_manager` : vision consolidée des 3 magasins (20 à 30 à terme).
+
+    ## Authentification
+    Jeton `Bearer` obtenu par `POST /auth/login` (deux comptes de démonstration suffisent pour le
+    hackathon). Toutes les autres routes, sauf `/health`, exigent ce jeton.
+
+    ## Conventions
+    - Base : `/api/v1`, JSON UTF-8. Naming en anglais partout (chemins, champs, schémas, `operationId`), documentation en français.
+    - Les en-têtes des CSV sources restent en français (`id_magasin`, `pmp_euro`, `quantite_min_commande`) :
+      la couche persistance les mappe vers les champs anglais du contrat (`store_id`,
+      `weighted_avg_cost_eur`, `min_order_quantity`). Le client ne voit jamais un en-tête CSV.
+    - Pagination : `page` (à partir de 1) et `page_size` (50 par défaut, 200 maximum).
+    - Priorités (extension `x-priority`) : P0 socle et cascade, P1 ruptures et dormants, P2 assistant,
+      P3 prévisions, Optionnel.
+  contact:
+    name: Équipe projet STOCK-IA
+servers:
+  - url: http://localhost:8000/api/v1
+    description: Démonstrateur local (docker compose)
+tags:
+  - name: Cross-cutting
+    description: Connexion, profil, magasins, fraîcheur des données, configuration, santé.
+  - name: "Page 1 · Dashboard"
+    description: KPIs, alertes de rupture, stocks dormants, prévisions agrégées.
+  - name: "Page 2 · Part lookup"
+    description: Recherche, fiche pièce, équivalences, prévision d'une pièce.
+  - name: "Page 2 · Decision cascade"
+    description: Cascade 3 niveaux (local, autres magasins, fournisseurs) et traces de décision.
+  - name: "Page 2 · Human validation"
+    description: Propositions de transfert ou de commande, validation ou rejet.
+  - name: "Page 3 · Assistant"
+    description: Assistant en français courant, lecture seule, chiffres vérifiés.
+security:
+  - bearerAuth: []
+
+paths:
+  /auth/login:
+    post:
+      tags: [Cross-cutting]
+      operationId: login
+      summary: Se connecter
+      description: |
+        Échange un identifiant et un mot de passe contre un jeton `Bearer` à fournir sur toutes les autres
+        routes. Route publique. Pour le hackathon, deux comptes de démonstration (un par profil) suffisent.
+      security: []
+      x-priority: P0
+      x-roles: [public]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/LoginRequest" }
+            examples:
+              demo:
+                summary: Compte de démonstration
+                value: { username: demo_responsable, password: motdepasse_demo }
+      responses:
+        "200":
+          description: Jeton et profil de l'utilisateur.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/LoginResponse" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401":
+          description: Identifiant ou mot de passe incorrect.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+
+  /me:
+    get:
+      tags: [Cross-cutting]
+      operationId: getMe
+      summary: Profil de l'utilisateur connecté
+      description: Renvoie le rôle et le magasin de rattachement (nul pour le gestionnaire central).
+      x-priority: P0
+      x-roles: [store_manager, central_manager]
+      responses:
+        "200":
+          description: Profil.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/User" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
+  /stores:
+    get:
+      tags: [Cross-cutting]
+      operationId: listMagasins
+      summary: Magasins et paramètres de transfert
+      description: |
+        Magasins avec délai et coût estimés d'un transfert interne (`referentiel_magasins.csv`).
+        Un responsable de magasin ne voit que son magasin.
+      x-priority: P0
+      x-roles: [store_manager, central_manager]
+      responses:
+        "200":
+          description: Liste des magasins visibles par l'utilisateur.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StoreList" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
+  /meta/freshness:
+    get:
+      tags: [Cross-cutting]
+      operationId: getFreshness
+      summary: Date des données de chaque fichier
+      description: |
+        Date d'extraction de chaque CSV. Sert à afficher une fois, dans l'en-tête de l'application,
+        la fraîcheur des données (règle de transparence du brief).
+      x-priority: P0
+      x-roles: [store_manager, central_manager]
+      responses:
+        "200":
+          description: Dates par fichier source.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Freshness" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
+  /config/rules:
+    get:
+      tags: [Cross-cutting]
+      operationId: getRules
+      summary: Règles de calcul et pondérations (lecture seule)
+      description: |
+        Formules de référence, coefficient de sécurité et pondérations du score fournisseur,
+        pour les infobulles « comment c'est calculé ». Aucune modification possible via l'API.
+      x-priority: Optionnel
+      x-roles: [store_manager, central_manager]
+      responses:
+        "200":
+          description: Règles en vigueur.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RulesConfig" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
+  /health:
+    get:
+      tags: [Cross-cutting]
+      operationId: getHealth
+      summary: Santé de l'API, de la base et du SDK Oreus
+      description: Route publique. L'application doit rester utilisable si le SDK Oreus est indisponible.
+      security: []
+      x-priority: P0
+      x-roles: [public]
+      responses:
+        "200":
+          description: État des composants.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Health" }
+
+  /dashboard/summary:
+    get:
+      tags: ["Page 1 · Dashboard"]
+      operationId: getDashboardSummary
+      summary: KPIs du tableau de bord
+      description: |
+        Valeur du stock, alertes par criticité, valeur des dormants et économies potentielles.
+        Sans `store_id` : vue consolidée (gestionnaire central uniquement).
+        `category` filtre par parc AUTO ou MOTO (à retirer si la colonne est absente des CSV livrés).
+      x-priority: P1
+      x-roles: [store_manager, central_manager]
+      parameters:
+        - { $ref: "#/components/parameters/StoreIdQuery" }
+        - { $ref: "#/components/parameters/CategoryQuery" }
+      responses:
+        "200":
+          description: Synthèse.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DashboardSummary" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /alerts:
+    get:
+      tags: ["Page 1 · Dashboard"]
+      operationId: listAlerts
+      summary: Ruptures anticipées classées par criticité
+      description: |
+        Références dont la couverture (jours) est inférieure au délai de réapprovisionnement
+        fournisseur, compte tenu de la consommation récente (scénario 3 du jury).
+        Résultats précalculés par le traitement d'import, triés par criticité décroissante.
+      x-priority: P1
+      x-roles: [store_manager, central_manager]
+      parameters:
+        - { $ref: "#/components/parameters/StoreIdQuery" }
+        - { $ref: "#/components/parameters/CategoryQuery" }
+        - name: criticality
+          in: query
+          required: false
+          schema: { $ref: "#/components/schemas/Criticality" }
+          description: Filtre sur le niveau de criticité.
+        - { $ref: "#/components/parameters/PageQuery" }
+        - { $ref: "#/components/parameters/PageSizeQuery" }
+      responses:
+        "200":
+          description: Liste paginée d'alertes.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AlertList" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /alerts/{alert_id}:
+    get:
+      tags: ["Page 1 · Dashboard"]
+      operationId: getAlert
+      summary: Détail d'une alerte
+      description: Consommation moyenne, couverture, délai fournisseur, calcul détaillé et action suggérée.
+      x-priority: P1
+      x-roles: [store_manager, central_manager]
+      parameters:
+        - { $ref: "#/components/parameters/AlertIdPath" }
+      responses:
+        "200":
+          description: Alert détaillée.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AlertDetail" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /dormant-stock:
+    get:
+      tags: ["Page 1 · Dashboard"]
+      operationId: listDormants
+      summary: Stocks dormants et redistribution suggérée
+      description: |
+        Références sans sortie depuis 6, 12 ou 24 mois (scénario 4 du jury), avec la valeur immobilisée
+        (PMP × quantité) et, si possible, un magasin actif sur la référence pour la redistribuer.
+      x-priority: P1
+      x-roles: [store_manager, central_manager]
+      parameters:
+        - name: threshold_months
+          in: query
+          required: false
+          schema: { type: integer, enum: [6, 12, 24], default: 12 }
+          description: Durée minimale sans sortie, en mois.
+        - { $ref: "#/components/parameters/StoreIdQuery" }
+        - { $ref: "#/components/parameters/CategoryQuery" }
+        - { $ref: "#/components/parameters/PageQuery" }
+        - { $ref: "#/components/parameters/PageSizeQuery" }
+      responses:
+        "200":
+          description: Liste paginée de références dormantes.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DormantList" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /forecasts:
+    get:
+      tags: ["Page 1 · Dashboard"]
+      operationId: listForecasts
+      summary: Prévisions agrégées à 1, 3 et 6 mois
+      description: |
+        Prévisions de consommation par magasin ou consolidées. Chacune porte un indice de fiabilité
+        (ÉLEVÉ, MEDIUM, LOW) fondé sur la profondeur d'historique ; aucune n'est présentée comme une certitude.
+        Sans `horizon`, les trois horizons sont renvoyés.
+      x-priority: P3
+      x-roles: [store_manager, central_manager]
+      parameters:
+        - { $ref: "#/components/parameters/StoreIdQuery" }
+        - { $ref: "#/components/parameters/CategoryQuery" }
+        - { $ref: "#/components/parameters/HorizonQuery" }
+      responses:
+        "200":
+          description: Prévisions.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ForecastList" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /parts/search:
+    get:
+      tags: ["Page 2 · Part lookup"]
+      operationId: searchParts
+      summary: Recherche de pièce
+      description: |
+        Recherche par référence, désignation (libellés harmonisés), véhicule compatible ou fabricant.
+        `q` est un texte libre. Si `store_id` est fourni, le stock disponible de ce magasin est joint.
+      x-priority: P0
+      x-roles: [store_manager, central_manager]
+      parameters:
+        - name: q
+          in: query
+          required: false
+          schema: { type: string, maxLength: 200 }
+          description: Texte libre (référence, désignation, véhicule).
+          example: plaquettes frein avant
+        - { $ref: "#/components/parameters/CategoryQuery" }
+        - name: vehicle_id
+          in: query
+          required: false
+          schema: { type: string }
+          description: |
+            Filtre sur les pièces compatibles avec ce véhicule (`compatible_vehicle_ids`). C'est ainsi qu'une
+            demande « par véhicule » est prise en charge : on filtre, puis on choisit la pièce avant la cascade.
+        - name: manufacturer
+          in: query
+          required: false
+          schema: { type: string }
+          description: Fabricant (anonymisé).
+        - { $ref: "#/components/parameters/StoreIdQuery" }
+        - { $ref: "#/components/parameters/PageQuery" }
+        - { $ref: "#/components/parameters/PageSizeQuery" }
+      responses:
+        "200":
+          description: Résultats paginés.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PartSearchResponse" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /parts/{part_id}:
+    get:
+      tags: ["Page 2 · Part lookup"]
+      operationId: getPart
+      summary: Fiche pièce
+      description: Désignation, fabricant, véhicules compatibles et stock du magasin demandé.
+      x-priority: P0
+      x-roles: [store_manager, central_manager]
+      parameters:
+        - { $ref: "#/components/parameters/PartIdPath" }
+        - { $ref: "#/components/parameters/StoreIdQuery" }
+      responses:
+        "200":
+          description: Fiche détaillée.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PartDetail" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /parts/{part_id}/equivalents:
+    get:
+      tags: ["Page 2 · Part lookup"]
+      operationId: getPartEquivalents
+      summary: Groupe d'équivalence d'une pièce
+      description: |
+        Pièces du même `equivalence_id` (constructeurs OEM et équipementiers). Les équivalences
+        proviennent uniquement du référentiel ; elles ne sont jamais déduites d'un rapprochement de libellés.
+      x-priority: P0
+      x-roles: [store_manager, central_manager]
+      parameters:
+        - { $ref: "#/components/parameters/PartIdPath" }
+      responses:
+        "200":
+          description: Groupe d'équivalence.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Equivalents" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /parts/{part_id}/forecast:
+    get:
+      tags: ["Page 2 · Part lookup"]
+      operationId: getPartForecast
+      summary: Prévision d'une pièce
+      description: Courbe prévisionnelle de la pièce avec intervalle et indice de fiabilité.
+      x-priority: P3
+      x-roles: [store_manager, central_manager]
+      parameters:
+        - { $ref: "#/components/parameters/PartIdPath" }
+        - { $ref: "#/components/parameters/StoreIdQuery" }
+        - { $ref: "#/components/parameters/HorizonQuery" }
+      responses:
+        "200":
+          description: Prévisions de la pièce.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ForecastList" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /parts/{part_id}/stocks:
+    get:
+      tags: ["Page 2 · Part lookup"]
+      operationId: getPartStocks
+      summary: Stock d'une pièce dans chaque magasin
+      description: |
+        Stock physique, réservé, disponible, seuil et PMP de la pièce par magasin, avec totaux.
+        Un `store_manager` ne voit que son magasin.
+      x-priority: P1
+      x-roles: [store_manager, central_manager]
+      parameters:
+        - { $ref: "#/components/parameters/PartIdPath" }
+        - { $ref: "#/components/parameters/StoreIdQuery" }
+      responses:
+        "200":
+          description: Stocks de la pièce.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PartStocks" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /parts/{part_id}/suppliers:
+    get:
+      tags: ["Page 2 · Part lookup"]
+      operationId: getPartSuppliers
+      summary: Offres fournisseurs d'une pièce
+      description: Offres du catalogue fournisseurs, triées par prix unitaire puis délai.
+      x-priority: P1
+      x-roles: [store_manager, central_manager]
+      parameters:
+        - { $ref: "#/components/parameters/PartIdPath" }
+        - name: include_equivalents
+          in: query
+          required: false
+          schema: { type: boolean, default: false }
+          description: Inclure les offres des pièces équivalentes.
+      responses:
+        "200":
+          description: Offres fournisseurs.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PartSuppliers" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /parts/{part_id}/movements:
+    get:
+      tags: ["Page 2 · Part lookup"]
+      operationId: getPartMovements
+      summary: Historique des mouvements d'une pièce
+      description: Entrées et sorties de la pièce (plus récentes d'abord) et totaux mensuels.
+      x-priority: P2
+      x-roles: [store_manager, central_manager]
+      parameters:
+        - { $ref: "#/components/parameters/PartIdPath" }
+        - { $ref: "#/components/parameters/StoreIdQuery" }
+        - { $ref: "#/components/parameters/PageQuery" }
+        - { $ref: "#/components/parameters/PageSizeQuery" }
+      responses:
+        "200":
+          description: Mouvements de la pièce.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PartMovements" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /cascade:
+    post:
+      tags: ["Page 2 · Decision cascade"]
+      operationId: runCascade
+      summary: Lancer la cascade de décision
+      description: |
+        Évalue dans l'ordre : niveau 1 (stock local, pièce exacte puis équivalents), niveau 2 (excédent
+        cessible dans un autre magasin sans le mettre en rupture), niveau 3 (classement des fournisseurs).
+        Le niveau 3 est calculé même si le niveau 2 suffit, afin de **comparer le transfert à un achat neuf**
+        sur deux axes : le coût (coût de transfert contre coût de commande) et le délai (transfert interne
+        contre livraison fournisseur).
+
+        La demande porte sur une pièce (`part_id`) et une quantité. Une recherche « par véhicule » se fait en
+        amont avec `GET /parts/search?vehicle_id=...` ; l'utilisateur choisit ensuite la pièce.
+
+        Le résultat est conservé (traçabilité) et relisible via `GET /cascade/{trace_id}`.
+        Un responsable de magasin ne peut lancer une cascade que pour son magasin.
+      x-priority: P0
+      x-roles: [store_manager, central_manager]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CascadeRequest" }
+            examples:
+              request:
+                summary: Demande de 4 unités d'une pièce
+                value: { store_id: MAG_01, part_id: P000123, quantity: 4 }
+      responses:
+        "201":
+          description: Trace de décision.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DecisionTrace" }
+              examples:
+                moto_pooling:
+                  summary: Niveau 2 suffisant (valeurs illustratives)
+                  value:
+                    trace_id: tr_0001
+                    meta:
+                      data_date: "2026-12-10"
+                      sources: [stocks_magasins.csv, mouvements_stocks.csv, referentiel_equivalences.csv, referentiel_magasins.csv, catalogue_fournisseurs.csv]
+                      rules_version: "1.0"
+                    request: { store_id: MAG_01, part_id: P000123, quantity: 4 }
+                    level_reached: 2
+                    levels:
+                      - level: 1
+                        status: insufficient
+                        requested_quantity: 4
+                        exact_available_stock: 0
+                        evaluated_equivalents: []
+                        covered_quantity: 0
+                        calculation: { formula: "available_stock = physical_stock - reserved_stock", inputs: { physical_stock: 0, reserved_stock: 0 }, result: 0 }
+                      - level: 2
+                        status: covered
+                        covered_quantity: 4
+                        candidates:
+                          - store_id: MAG_03
+                            part_id: P000456
+                            manufacturer_type: AFTERMARKET
+                            available_stock: 9
+                            safety_stock: 5
+                            transferable_quantity: 4
+                            proposed_quantity: 4
+                            donor_stockout_risk: false
+                            transfer_days: 2
+                            shipping_cost: 8.0
+                            total_transfer_cost: 8.0
+                            calculation: { formula: "transferable_quantity = max(0, available_stock - safety_stock)", inputs: { available_stock: 9, safety_stock: 5 }, result: 4 }
+                      - level: 3
+                        status: evaluated
+                        weights: { price: 0.6, lead_time: 0.3, availability: 0.1 }
+                        offers:
+                          - rank: 1
+                            supplier_id: FOUR_01
+                            part_id: P000456
+                            manufacturer_type: AFTERMARKET
+                            unit_price_excl_tax: 12.5
+                            min_order_quantity: 1
+                            ordered_quantity: 4
+                            total_price_excl_tax: 50.0
+                            delivery_days: 5
+                            immediately_available: true
+                            score: 82.4
+                    recommendation:
+                      option: transfer
+                      source_id: MAG_03
+                      part_id: P000456
+                      quantity: 4
+                      total_cost_excl_tax: 8.0
+                      comparison:
+                        reference_supplier_id: FOUR_01
+                        transfer_cost_excl_tax: 8.0
+                        purchase_cost_excl_tax: 50.0
+                        savings_excl_tax: 42.0
+                        transfer_days: 2
+                        purchase_lead_days: 5
+                        lead_time_gain_days: 3
+                      rationale: "MAG_03 cède 4 unités sans passer sous son stock de sécurité ; transfert à 8,00 EUR en 2 jours contre 50,00 EUR en 5 jours chez FOUR_01."
+                    created_at: "2026-12-17T09:30:00Z"
+                    created_by: u_demo_resp
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/Unprocessable" }
+
+  /cascade/{trace_id}:
+    get:
+      tags: ["Page 2 · Decision cascade"]
+      operationId: getCascadeTrace
+      summary: Relire une trace de décision
+      description: |
+        Renvoie une trace déjà calculée. Utilisée par l'interface, par l'assistant (liens vers la cascade)
+        et pour l'audit. La trace n'est jamais recalculée : elle reflète les données à sa date.
+      x-priority: P0
+      x-roles: [store_manager, central_manager]
+      parameters:
+        - { $ref: "#/components/parameters/TraceIdPath" }
+      responses:
+        "200":
+          description: Trace de décision.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DecisionTrace" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /proposals:
+    post:
+      tags: ["Page 2 · Human validation"]
+      operationId: createProposal
+      summary: Créer une proposition à partir d'une trace
+      description: |
+        Transforme une option de la trace (transfert ou commande fournisseur) en proposition en attente
+        de validation. Pièce, quantité et coûts sont repris **côté serveur** depuis la trace : le client ne
+        peut pas les modifier.
+      x-priority: P0
+      x-roles: [store_manager, central_manager]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ProposalCreate" }
+            examples:
+              transfer:
+                value: { trace_id: tr_0001, option: transfer, source_id: MAG_03, comment: Besoin atelier moto }
+      responses:
+        "201":
+          description: Proposition créée au status `pending`.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Proposal" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/Unprocessable" }
+
+  /proposals/{proposal_id}:
+    get:
+      tags: ["Page 2 · Human validation"]
+      operationId: getProposal
+      summary: Détail et historique d'une proposition
+      x-priority: P0
+      x-roles: [store_manager, central_manager]
+      parameters:
+        - { $ref: "#/components/parameters/ProposalIdPath" }
+      responses:
+        "200":
+          description: Proposition avec son historique.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Proposal" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /proposals/{proposal_id}/validate:
+    post:
+      tags: ["Page 2 · Human validation"]
+      operationId: validateProposal
+      summary: Valider une proposition (décision humaine)
+      description: |
+        Passe la proposition à `approved` : c'est la décision humaine exigée par le brief. Le périmètre
+        s'arrête là : aucun achat ni transfert n'est déclenché, et la réponse du magasin cédant est hors cadre.
+        La proposition est validée par l'utilisateur dans son périmètre (son magasin pour un responsable de
+        magasin, le consolidé pour le gestionnaire central). L'utilisateur et l'horodatage sont journalisés.
+      x-priority: P0
+      x-roles: [store_manager, central_manager]
+      parameters:
+        - { $ref: "#/components/parameters/ProposalIdPath" }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DecisionBody" }
+      responses:
+        "200":
+          description: Proposition validée.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Proposal" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  /proposals/{proposal_id}/reject:
+    post:
+      tags: ["Page 2 · Human validation"]
+      operationId: rejectProposal
+      summary: Rejeter une proposition
+      description: Passe la proposition à `rejected`. Un commentaire est obligatoire.
+      x-priority: P0
+      x-roles: [store_manager, central_manager]
+      parameters:
+        - { $ref: "#/components/parameters/ProposalIdPath" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RejectBody" }
+      responses:
+        "200":
+          description: Proposition rejetée.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Proposal" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  /assistant/chat:
+    post:
+      tags: ["Page 3 · Assistant"]
+      operationId: chatWithAgent
+      summary: Interroger l'agent IA
+      description: |
+        Interroge l'agent Oreus dans le même service que l'API. L'assistant utilise les handlers
+        backend avec le profil de l'utilisateur connecté ; il ne fournit aucun chiffre simulé.
+        Les opérations encore non implémentées sont signalées comme indisponibles.
+      x-priority: P2
+      x-roles: [store_manager, central_manager]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AssistantChatRequest" }
+            examples:
+              free_question:
+                value: { question: "J'ai besoin de 40 pièces 0001-00207 à MAG_01, lance la cascade.", history: [] }
+      responses:
+        "200":
+          description: Réponse de l'agent et résultat backend vérifié.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MessageResponse" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "502":
+          description: L'agent Oreus est indisponible.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "503":
+          description: L'agent Oreus n'est pas configuré.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "504":
+          description: La requête vers Oreus a expiré.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+
+  /assistant/conversations:
+    post:
+      tags: ["Page 3 · Assistant"]
+      operationId: createConversation
+      summary: Ouvrir une conversation
+      x-priority: P2
+      x-roles: [store_manager, central_manager]
+      responses:
+        "201":
+          description: Conversation créée.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Conversation" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
+  /assistant/conversations/{conversation_id}/messages:
+    post:
+      tags: ["Page 3 · Assistant"]
+      operationId: postMessage
+      summary: Poser une question à l'assistant
+      description: |
+        L'assistant répond en français courant en appelant les **mêmes services que l'interface**
+        (`/alerts`, `/dormant-stock`, `/parts/search`, `/cascade`, `/forecasts`). Il ne rédige aucun SQL libre
+        et n'écrit rien. Il agit avec le profil de l'utilisateur connecté.
+
+        Chaque nombre de `answer` doit figurer dans un `result` de `calculs[]` ; sinon
+        `figures_verified` vaut `false` et la réponse est refusée au profit d'un message d'incapacité.
+        Si la question sort du périmètre ou si les données manquent, `status` l'indique au lieu d'inventer.
+
+        Avec `Accept: text/event-stream`, la réponse est diffusée en SSE ; l'événement final contient
+        l'objet complet décrit ci-dessous.
+      x-priority: P2
+      x-roles: [store_manager, central_manager]
+      parameters:
+        - { $ref: "#/components/parameters/ConversationIdPath" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MessageRequest" }
+            examples:
+              free_question:
+                value: { content: "Quelles pièces moto peuvent éviter une commande ce mois-ci grâce à un transfert ?" }
+      responses:
+        "200":
+          description: Réponse de l'assistant.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MessageResponse" }
+            text/event-stream:
+              schema: { type: string, description: "Flux SSE ; l'événement `done` porte un MessageResponse JSON." }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "503":
+          description: SDK Oreus indisponible. Le reste de l'application reste fonctionnel.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+
+  /assistant/conversations/{conversation_id}:
+    get:
+      tags: ["Page 3 · Assistant"]
+      operationId: getConversation
+      summary: Historique d'une conversation
+      x-priority: P2
+      x-roles: [store_manager, central_manager]
+      parameters:
+        - { $ref: "#/components/parameters/ConversationIdPath" }
+      responses:
+        "200":
+          description: Conversation et messages.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ConversationDetail" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /assistant/suggestions:
+    get:
+      tags: ["Page 3 · Assistant"]
+      operationId: listSuggestions
+      summary: Exemples de questions cliquables
+      description: Questions d'exemple pour guider l'utilisateur ; chacune est couverte par les outils de l'assistant.
+      x-priority: P2
+      x-roles: [store_manager, central_manager]
+      responses:
+        "200":
+          description: Suggestions.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Suggestions" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Jeton émis hors de cette API (comptes de démonstration).
+
+  parameters:
+    StoreIdQuery:
+      name: store_id
+      in: query
+      required: false
+      schema: { type: string, examples: [MAG_01] }
+      description: |
+        Filtre par magasin. Pour `store_manager`, ne peut valoir que son propre magasin (sinon 403).
+        Pour `central_manager`, l'absence de ce paramètre donne la vue consolidée.
+    CategoryQuery:
+      name: category
+      in: query
+      required: false
+      schema: { $ref: "#/components/schemas/Category" }
+      description: Parc concerné, AUTO ou MOTO.
+    HorizonQuery:
+      name: horizon
+      in: query
+      required: false
+      schema: { type: integer, enum: [1, 3, 6] }
+      description: Horizon de prévision en mois. Absent, les trois horizons sont renvoyés.
+    PageQuery:
+      name: page
+      in: query
+      required: false
+      schema: { type: integer, minimum: 1, default: 1 }
+      description: Numéro de page, à partir de 1.
+    PageSizeQuery:
+      name: page_size
+      in: query
+      required: false
+      schema: { type: integer, minimum: 1, maximum: 200, default: 50 }
+      description: Taille de page.
+    AlertIdPath:
+      name: alert_id
+      in: path
+      required: true
+      schema: { type: string }
+      description: Identifiant d'alerte.
+    PartIdPath:
+      name: part_id
+      in: path
+      required: true
+      schema: { type: string }
+      description: Identifiant de pièce.
+    TraceIdPath:
+      name: trace_id
+      in: path
+      required: true
+      schema: { type: string, examples: [tr_0001] }
+      description: Identifiant de trace de décision.
+    ProposalIdPath:
+      name: proposal_id
+      in: path
+      required: true
+      schema: { type: string }
+      description: Identifiant de proposition.
+    ConversationIdPath:
+      name: conversation_id
+      in: path
+      required: true
+      schema: { type: string }
+      description: Identifiant de conversation.
+
+  responses:
+    BadRequest:
+      description: Requête invalide (paramètre manquant ou mal formé).
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    Unauthorized:
+      description: Jeton absent ou invalide.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    Forbidden:
+      description: |
+        Accès refusé : rôle insuffisant, ou magasin hors du périmètre de l'utilisateur
+        (un responsable de magasin ne voit que son magasin).
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    NotFound:
+      description: Ressource introuvable.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    Conflict:
+      description: Conflit d'état, par exemple proposition déjà validée ou rejetée.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    Unprocessable:
+      description: Requête bien formée mais impossible sur le plan métier (quantité nulle, pièce hors périmètre).
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+
+  schemas:
+    # ---------- Énumérations et briques communes ----------
+    Category:
+      type: string
+      enum: [AUTO, MOTO]
+    Criticality:
+      type: string
+      enum: [CRITICAL, HIGH, MODERATE]
+      description: Niveau de criticité d'une alerte de rupture.
+    Reliability:
+      type: string
+      enum: [HIGH, MEDIUM, LOW]
+      description: Indice de fiabilité d'une prévision, fondé sur la profondeur d'historique.
+    ManufacturerType:
+      type: string
+      enum: [OEM, AFTERMARKET]
+    Role:
+      type: string
+      enum: [store_manager, central_manager]
+    Meta:
+      type: object
+      description: Transparence obligatoire sur toute réponse calculée.
+      required: [data_date, sources, rules_version]
+      properties:
+        data_date:
+          type: string
+          format: date
+          description: Date des données utilisées (date d'extraction des CSV).
+        sources:
+          type: array
+          items: { type: string }
+          description: Fichiers sources utilisés.
+        rules_version:
+          type: string
+          description: Version des règles de calcul appliquées.
+    CalculationDetail:
+      type: object
+      description: Calcul rejouable, de la formule aux valeurs d'entrée.
+      required: [formula, inputs, result]
+      properties:
+        formula: { type: string }
+        inputs:
+          type: object
+          additionalProperties: true
+        result: {}
+    Error:
+      type: object
+      required: [code, message]
+      properties:
+        code: { type: string, examples: [forbidden_scope] }
+        message: { type: string }
+        details:
+          type: object
+          additionalProperties: true
+    Pagination:
+      type: object
+      required: [page, page_size, total]
+      properties:
+        page: { type: integer }
+        page_size: { type: integer }
+        total: { type: integer }
+
+    # ---------- Transverse ----------
+    LoginRequest:
+      type: object
+      required: [username, password]
+      properties:
+        username: { type: string }
+        password: { type: string, format: password }
+    LoginResponse:
+      type: object
+      required: [access_token, token_type, expires_in, user]
+      properties:
+        access_token: { type: string, description: "Jeton à fournir dans l'en-tête `Authorization: Bearer`." }
+        token_type: { type: string, enum: [bearer] }
+        expires_in: { type: integer, description: "Durée de validité, en secondes." }
+        user: { $ref: "#/components/schemas/User" }
+    User:
+      type: object
+      required: [id, name, role, store_id]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        role: { $ref: "#/components/schemas/Role" }
+        store_id:
+          type: [string, "null"]
+          description: Magasin de rattachement ; nul pour le gestionnaire central.
+    Store:
+      type: object
+      required: [store_id, internal_transfer_days, estimated_shipping_cost]
+      properties:
+        store_id: { type: string, examples: [MAG_01] }
+        internal_transfer_days: { type: number }
+        estimated_shipping_cost:
+          type: number
+          description: Coût forfaitaire estimé d'un transfert, en euros.
+    StoreList:
+      type: object
+      required: [meta, items]
+      properties:
+        meta: { $ref: "#/components/schemas/Meta" }
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/Store" }
+    Freshness:
+      type: object
+      required: [files]
+      properties:
+        files:
+          type: array
+          items:
+            type: object
+            required: [fichier, data_date]
+            properties:
+              file: { type: string, examples: [stocks_magasins.csv] }
+              data_date: { type: string, format: date }
+    RulesConfig:
+      type: object
+      required: [version, safety_coefficient, supplier_score_weights, dormant_thresholds_months, formulas]
+      properties:
+        version: { type: string }
+        safety_coefficient: { type: number, examples: [1.5] }
+        supplier_score_weights:
+          type: object
+          required: [prix, delai, disponibilite]
+          properties:
+            price: { type: number, examples: [0.6] }
+            lead_time: { type: number, examples: [0.3] }
+            availability: { type: number, examples: [0.1] }
+        dormant_thresholds_months:
+          type: array
+          items: { type: integer }
+          examples: [[6, 12, 24]]
+        formulas:
+          type: array
+          items:
+            type: object
+            required: [name, expression]
+            properties:
+              name: { type: string }
+              expression: { type: string }
+    Health:
+      type: object
+      required: [status, database, oreus_sdk]
+      properties:
+        status: { type: string, enum: [ok, degraded] }
+        database: { type: string, enum: [up, down] }
+        oreus_sdk:
+          type: string
+          enum: [up, down]
+          description: Si `down`, seul l'assistant est indisponible.
+
+    # ---------- Dashboard ----------
+    DashboardSummary:
+      type: object
+      required: [meta, scope, stock_value_excl_tax, alerts, dormant_stock, potential_savings_excl_tax]
+      properties:
+        meta: { $ref: "#/components/schemas/Meta" }
+        scope:
+          type: object
+          properties:
+            store_id: { type: [string, "null"], description: "Nul pour la vue consolidée." }
+            category: { type: [string, "null"], enum: [AUTO, MOTO, null] }
+        stock_value_excl_tax: { type: number, description: "Valeur du stock au PMP, en euros." }
+        alerts:
+          type: object
+          required: [critique, eleve, modere]
+          properties:
+            critical: { type: integer }
+            high: { type: integer }
+            moderate: { type: integer }
+        dormant_stock:
+          type: object
+          required: [threshold_months, reference_count, tied_up_value_excl_tax]
+          properties:
+            threshold_months: { type: integer }
+            reference_count: { type: integer }
+            tied_up_value_excl_tax: { type: number }
+        potential_savings_excl_tax:
+          type: number
+          description: Somme des économies de mutualisation (coût de commande évité moins coût de transfert).
+    Alert:
+      type: object
+      required: [alert_id, store_id, part_id, description, criticality, available_stock, avg_daily_consumption, coverage_days, replenishment_lead_days]
+      properties:
+        alert_id: { type: string }
+        store_id: { type: string }
+        part_id: { type: string }
+        description: { type: string }
+        category: { $ref: "#/components/schemas/Category" }
+        criticality: { $ref: "#/components/schemas/Criticality" }
+        available_stock: { type: number }
+        avg_daily_consumption: { type: number }
+        coverage_days: { type: number, description: "available_stock / max(0.01, avg_daily_consumption)" }
+        replenishment_lead_days: { type: number }
+        suggested_action:
+          type: string
+          enum: [rebalancing_transfer, supplier_preorder, monitor]
+    AlertDetail:
+      allOf:
+        - $ref: "#/components/schemas/Alert"
+        - type: object
+          required: [meta, calculation]
+          properties:
+            meta: { $ref: "#/components/schemas/Meta" }
+            calculation: { $ref: "#/components/schemas/CalculationDetail" }
+            recent_trend:
+              type: string
+              enum: [rising, stable, falling]
+            trace_id:
+              type: [string, "null"]
+              description: Trace de cascade associée à l'action suggérée, si elle a été calculée.
+    AlertList:
+      type: object
+      required: [meta, items, pagination]
+      properties:
+        meta: { $ref: "#/components/schemas/Meta" }
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/Alert" }
+        pagination: { $ref: "#/components/schemas/Pagination" }
+    DormantItem:
+      type: object
+      required: [store_id, part_id, description, months_without_outbound, quantity, weighted_avg_cost_eur, tied_up_value_excl_tax]
+      properties:
+        store_id: { type: string }
+        part_id: { type: string }
+        description: { type: string }
+        category: { $ref: "#/components/schemas/Category" }
+        last_outbound_date: { type: [string, "null"], format: date }
+        months_without_outbound: { type: integer }
+        quantity: { type: number }
+        weighted_avg_cost_eur: { type: number }
+        tied_up_value_excl_tax: { type: number, description: "PMP × quantité." }
+        redistribution:
+          type: [object, "null"]
+          description: Magasin actif sur la référence (ou un équivalent) où redistribuer.
+          properties:
+            target_store_id: { type: string }
+            reason: { type: string }
+    DormantList:
+      type: object
+      required: [meta, threshold_months, total_value_excl_tax, items, pagination]
+      properties:
+        meta: { $ref: "#/components/schemas/Meta" }
+        threshold_months: { type: integer }
+        total_value_excl_tax: { type: number }
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/DormantItem" }
+        pagination: { $ref: "#/components/schemas/Pagination" }
+    ForecastPoint:
+      type: object
+      required: [period]
+      properties:
+        period: { type: string, description: "Mois au format AAAA-MM.", examples: ["2026-12"] }
+        actual: { type: [number, "null"], description: "Consommation observée (historique)." }
+        forecasted: { type: [number, "null"] }
+        low: { type: [number, "null"], description: "Borne basse de l'intervalle." }
+        high: { type: [number, "null"], description: "Borne haute de l'intervalle." }
+    Forecast:
+      type: object
+      required: [scope, horizon_months, forecasted_quantity, reliability, method, series]
+      properties:
+        scope:
+          type: object
+          properties:
+            store_id: { type: [string, "null"] }
+            part_id: { type: [string, "null"] }
+            category: { type: [string, "null"], enum: [AUTO, MOTO, null] }
+        horizon_months: { type: integer, enum: [1, 3, 6] }
+        forecasted_quantity: { type: number }
+        reliability: { $ref: "#/components/schemas/Reliability" }
+        reliability_reason:
+          type: string
+          description: Règle explicite ayant produit l'indice (profondeur d'historique, périodes non nulles).
+        method: { type: string, description: "Méthode statistique retenue (ex. lissage exponentiel, Croston)." }
+        series:
+          type: array
+          items: { $ref: "#/components/schemas/ForecastPoint" }
+    ForecastList:
+      type: object
+      required: [meta, items]
+      properties:
+        meta: { $ref: "#/components/schemas/Meta" }
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/Forecast" }
+
+    # ---------- Pièces ----------
+    StoreStock:
+      type: object
+      required: [store_id, physical_stock, reserved_stock, available_stock, min_threshold, weighted_avg_cost_eur]
+      properties:
+        store_id: { type: string }
+        physical_stock: { type: number }
+        reserved_stock: { type: number }
+        available_stock: { type: number, description: "physical_stock - reserved_stock" }
+        min_threshold: { type: number }
+        weighted_avg_cost_eur: { type: number }
+    PartSummary:
+      type: object
+      required: [part_id, description, equivalence_id]
+      properties:
+        part_id: { type: string }
+        description: { type: string, description: "Désignation harmonisée." }
+        category: { $ref: "#/components/schemas/Category" }
+        equivalence_id: { type: string }
+        manufacturer_anon: { type: string }
+        manufacturer_type: { $ref: "#/components/schemas/ManufacturerType" }
+        available_stock:
+          type: [number, "null"]
+          description: Stock disponible du magasin demandé, si `store_id` est fourni.
+    PartSearchResponse:
+      type: object
+      required: [meta, items, pagination]
+      properties:
+        meta: { $ref: "#/components/schemas/Meta" }
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/PartSummary" }
+        pagination: { $ref: "#/components/schemas/Pagination" }
+    PartDetail:
+      allOf:
+        - $ref: "#/components/schemas/PartSummary"
+        - type: object
+          required: [meta, compatible_vehicle_ids]
+          properties:
+            meta: { $ref: "#/components/schemas/Meta" }
+            compatible_vehicle_ids:
+              type: array
+              items: { type: string }
+            stock:
+              oneOf:
+                - $ref: "#/components/schemas/StoreStock"
+                - type: "null"
+    Equivalents:
+      type: object
+      required: [meta, equivalence_id, parts]
+      properties:
+        meta: { $ref: "#/components/schemas/Meta" }
+        equivalence_id: { type: string }
+        parts:
+          type: array
+          items: { $ref: "#/components/schemas/PartSummary" }
+
+    PartStocks:
+      type: object
+      required: [meta, part_id, items, total_available_stock, total_value_excl_tax]
+      properties:
+        meta: { $ref: "#/components/schemas/Meta" }
+        part_id: { type: string }
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/StoreStock" }
+        total_available_stock: { type: number }
+        total_value_excl_tax: { type: number, description: "Somme stock physique × PMP." }
+    CatalogOffer:
+      type: object
+      required: [supplier_id, part_id, unit_price_excl_tax, delivery_days, min_order_quantity, availability, immediately_available]
+      properties:
+        supplier_id: { type: string }
+        part_id: { type: string }
+        unit_price_excl_tax: { type: number }
+        delivery_days: { type: number }
+        min_order_quantity: { type: number }
+        availability: { type: string, description: "EN_STOCK, STOCK_FAIBLE ou SUR_COMMANDE." }
+        immediately_available: { type: boolean }
+    PartSuppliers:
+      type: object
+      required: [meta, part_id, items]
+      properties:
+        meta: { $ref: "#/components/schemas/Meta" }
+        part_id: { type: string }
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/CatalogOffer" }
+    MovementItem:
+      type: object
+      required: [movement_id, store_id, movement_type, quantity]
+      properties:
+        movement_id: { type: string }
+        store_id: { type: string }
+        movement_type: { type: string, description: "ENTREE ou SORTIE." }
+        quantity: { type: number }
+        movement_date: { type: [string, "null"], format: date }
+    MonthlyMovements:
+      type: object
+      required: [period, inbound, outbound]
+      properties:
+        period: { type: string, description: "Mois au format AAAA-MM." }
+        inbound: { type: number }
+        outbound: { type: number }
+    PartMovements:
+      type: object
+      required: [meta, part_id, total_inbound, total_outbound, monthly, items, pagination]
+      properties:
+        meta: { $ref: "#/components/schemas/Meta" }
+        part_id: { type: string }
+        store_id: { type: [string, "null"] }
+        total_inbound: { type: number }
+        total_outbound: { type: number }
+        monthly:
+          type: array
+          items: { $ref: "#/components/schemas/MonthlyMovements" }
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/MovementItem" }
+        pagination: { $ref: "#/components/schemas/Pagination" }
+
+    # ---------- Cascade ----------
+    CascadeRequest:
+      type: object
+      required: [store_id, part_id, quantity]
+      properties:
+        store_id: { type: string, examples: [MAG_01] }
+        part_id: { type: string, description: "Pièce demandée, choisie via la recherche (éventuellement filtrée par véhicule)." }
+        quantity: { type: integer, minimum: 1 }
+    Level1Local:
+      type: object
+      required: [level, status, requested_quantity, exact_available_stock, evaluated_equivalents, covered_quantity, calculation]
+      properties:
+        level: { type: integer, enum: [1] }
+        status: { type: string, enum: [covered, partial, insufficient] }
+        requested_quantity: { type: number }
+        exact_available_stock: { type: number }
+        evaluated_equivalents:
+          type: array
+          items:
+            type: object
+            properties:
+              part_id: { type: string }
+              manufacturer_type: { $ref: "#/components/schemas/ManufacturerType" }
+              available_stock: { type: number }
+        covered_quantity: { type: number }
+        calculation: { $ref: "#/components/schemas/CalculationDetail" }
+    TransferCandidate:
+      type: object
+      required: [store_id, part_id, transferable_quantity, proposed_quantity, donor_stockout_risk, transfer_days, shipping_cost, total_transfer_cost]
+      properties:
+        store_id: { type: string, description: "Magasin cédant." }
+        part_id: { type: string }
+        manufacturer_type: { $ref: "#/components/schemas/ManufacturerType" }
+        available_stock:
+          type: number
+          description: Omis pour un `store_manager` (cloisonnement).
+        safety_stock:
+          type: number
+          description: Omis pour un `store_manager` (cloisonnement).
+        transferable_quantity:
+          type: number
+          description: "max(0, donor_available_stock - donor_safety_stock)"
+        proposed_quantity: { type: number }
+        donor_stockout_risk:
+          type: boolean
+          description: Toujours `false` pour un candidat retenu.
+        transfer_days: { type: number }
+        shipping_cost: { type: number }
+        total_transfer_cost: { type: number }
+        calculation: { $ref: "#/components/schemas/CalculationDetail" }
+    Level2Pooling:
+      type: object
+      required: [level, status, covered_quantity, candidates]
+      properties:
+        level: { type: integer, enum: [2] }
+        status: { type: string, enum: [covered, partial, no_candidate, not_evaluated] }
+        covered_quantity: { type: number }
+        candidates:
+          type: array
+          items: { $ref: "#/components/schemas/TransferCandidate" }
+        calculation:
+          allOf: [{ $ref: "#/components/schemas/CalculationDetail" }]
+          description: |
+            Formule du garde-fou et compteurs du niveau : couples donneurs évalués, candidats écartés
+            par le plafond du seuil minimal.
+    SupplierOffer:
+      type: object
+      required: [rank, supplier_id, part_id, unit_price_excl_tax, ordered_quantity, total_price_excl_tax, delivery_days, score]
+      properties:
+        rank: { type: integer }
+        supplier_id: { type: string, examples: [FOUR_01] }
+        part_id: { type: string }
+        manufacturer_type: { $ref: "#/components/schemas/ManufacturerType" }
+        unit_price_excl_tax: { type: number }
+        min_order_quantity: { type: number }
+        ordered_quantity: { type: number, description: "max(requested_quantity, min_order_quantity)." }
+        total_price_excl_tax: { type: number }
+        delivery_days: { type: number }
+        immediately_available: { type: boolean }
+        score:
+          type: number
+          minimum: 0
+          maximum: 100
+          description: Score fournisseur sur 100 (60% total price excl. tax, 30% lead time, 10% immediate availability).
+    Level3Suppliers:
+      type: object
+      required: [level, status, offers]
+      properties:
+        level: { type: integer, enum: [3] }
+        status: { type: string, enum: [evaluated, no_offers] }
+        weights:
+          type: object
+          properties:
+            price: { type: number }
+            lead_time: { type: number }
+            availability: { type: number }
+        offers:
+          type: array
+          items: { $ref: "#/components/schemas/SupplierOffer" }
+        calculation:
+          allOf: [{ $ref: "#/components/schemas/CalculationDetail" }]
+          description: |
+            Formule du score et bornes min-max de la demande : prix total HT, délai, échelle de
+            disponibilité, nombre d'offres évaluées.
+    TransferVsPurchase:
+      type: object
+      description: |
+        Économie de mutualisation : coût de transfert entre magasins contre coût de commande, et comparaison
+        des délais. L'achat de référence est l'offre classée n° 1 au niveau 3. Les délais sont comparés en
+        jours, sans être convertis en euros.
+      required: [reference_supplier_id, transfer_cost_excl_tax, purchase_cost_excl_tax, savings_excl_tax, transfer_days, purchase_lead_days, lead_time_gain_days]
+      properties:
+        reference_supplier_id: { type: string, examples: [FOUR_01] }
+        transfer_cost_excl_tax: { type: number, description: "Coût d'expédition inter-magasins pour la quantité transférée." }
+        purchase_cost_excl_tax: { type: number, description: "Prix total HT de l'offre de référence (quantité minimale de commande comprise)." }
+        savings_excl_tax:
+          type: number
+          description: "purchase_cost_excl_tax - transfer_cost_excl_tax. Négative si le transfert coûte plus cher que la commande."
+        transfer_days: { type: number }
+        purchase_lead_days: { type: number, description: "Délai de livraison de l'offre de référence." }
+        lead_time_gain_days:
+          type: number
+          description: "purchase_lead_days - transfer_days. Positif si le transfert est plus rapide."
+        calculation: { $ref: "#/components/schemas/CalculationDetail" }
+    Recommendation:
+      type: object
+      required: [option, rationale]
+      properties:
+        option:
+          type: string
+          enum: [local_stock, transfer, supplier_order, none]
+        source_id:
+          type: [string, "null"]
+          description: Magasin cédant ou fournisseur retenu.
+        part_id: { type: [string, "null"] }
+        quantity: { type: [number, "null"] }
+        total_cost_excl_tax: { type: [number, "null"], description: "Coût de l'option recommandée (transfert ou commande)." }
+        comparison:
+          description: Comparaison transfert contre achat, présente quand un transfert a été évalué face à une offre fournisseur.
+          oneOf:
+            - $ref: "#/components/schemas/TransferVsPurchase"
+            - type: "null"
+        rationale:
+          type: string
+          description: Texte généré par gabarit à partir des valeurs calculées, sans modèle de langage.
+    DecisionTrace:
+      type: object
+      required: [trace_id, meta, request, level_reached, levels, recommendation, created_at, created_by]
+      properties:
+        trace_id: { type: string }
+        meta: { $ref: "#/components/schemas/Meta" }
+        request:
+          type: object
+          required: [store_id, part_id, quantity]
+          properties:
+            store_id: { type: string }
+            part_id: { type: string }
+            quantity: { type: integer }
+        level_reached:
+          type: integer
+          enum: [1, 2, 3]
+          description: Dernier niveau nécessaire pour couvrir le besoin.
+        levels:
+          type: array
+          items:
+            oneOf:
+              - $ref: "#/components/schemas/Level1Local"
+              - $ref: "#/components/schemas/Level2Pooling"
+              - $ref: "#/components/schemas/Level3Suppliers"
+        recommendation: { $ref: "#/components/schemas/Recommendation" }
+        created_at: { type: string, format: date-time }
+        created_by: { type: string }
+
+    # ---------- Propositions ----------
+    ProposalCreate:
+      type: object
+      required: [trace_id, option, source_id]
+      properties:
+        trace_id: { type: string }
+        option: { type: string, enum: [transfer, supplier_order] }
+        source_id:
+          type: string
+          description: Magasin cédant (transfert) ou fournisseur (commande), tel que listé dans la trace.
+        comment: { type: string, maxLength: 500 }
+    DecisionBody:
+      type: object
+      properties:
+        comment: { type: string, maxLength: 500 }
+    RejectBody:
+      type: object
+      required: [comment]
+      properties:
+        comment: { type: string, minLength: 1, maxLength: 500 }
+    Proposal:
+      type: object
+      description: Dernière étape du périmètre. Aucune exécution, aucune réponse du magasin cédant.
+      required: [proposal_id, trace_id, type, status, requesting_store_id, part_id, quantity, source_id, total_cost_excl_tax, created_by, created_at, history]
+      properties:
+        proposal_id: { type: string }
+        trace_id: { type: string }
+        type: { type: string, enum: [transfer, supplier_order] }
+        status: { type: string, enum: [pending, approved, rejected] }
+        requesting_store_id: { type: string }
+        part_id: { type: string }
+        quantity: { type: number }
+        source_id: { type: string }
+        total_cost_excl_tax: { type: number }
+        savings_vs_purchase_excl_tax: { type: [number, "null"], description: "Reprise de `comparaison.savings_excl_tax` de la trace." }
+        lead_time_gain_days: { type: [number, "null"], description: "Reprise de `comparaison.lead_time_gain_days` de la trace." }
+        created_by: { type: string }
+        created_at: { type: string, format: date-time }
+        decided_by: { type: [string, "null"] }
+        decided_at: { type: [string, "null"], format: date-time }
+        decision_comment: { type: [string, "null"] }
+        history:
+          type: array
+          items:
+            type: object
+            required: [horodatage, evenement, user]
+            properties:
+              timestamp: { type: string, format: date-time }
+              event: { type: string, enum: [created, approved, rejected] }
+              user: { type: string }
+              comment: { type: [string, "null"] }
+
+    # ---------- Assistant ----------
+    Conversation:
+      type: object
+      required: [conversation_id, created_at]
+      properties:
+        conversation_id: { type: string }
+        created_at: { type: string, format: date-time }
+    MessageRequest:
+      type: object
+      required: [content]
+      properties:
+        content: { type: string, minLength: 1, maxLength: 2000 }
+    AssistantChatTurn:
+      type: object
+      required: [role, content]
+      properties:
+        role: { type: string, enum: [user, assistant] }
+        content: { type: string, minLength: 1, maxLength: 4000 }
+    AssistantChatRequest:
+      type: object
+      required: [question]
+      properties:
+        question: { type: string, minLength: 1, maxLength: 8000 }
+        history:
+          type: array
+          maxItems: 20
+          items: { $ref: "#/components/schemas/AssistantChatTurn" }
+    ToolCalculation:
+      type: object
+      description: Appel d'un outil du moteur dont le résultat justifie la réponse.
+      required: [tool, parameters, formula, result]
+      properties:
+        tool:
+          type: string
+          description: Fonction du moteur appelée (même service que les routes de l'interface).
+          examples: [top_transferts]
+        parameters:
+          type: object
+          additionalProperties: true
+        formula: { type: string }
+        result: {}
+    UiLink:
+      type: object
+      description: Lien vers l'écran qui détaille la réponse (évite de dupliquer les tableaux dans le chat).
+      required: [page]
+      properties:
+        page: { type: string, enum: [dashboard, part_cascade] }
+        trace_id: { type: [string, "null"] }
+        part_id: { type: [string, "null"] }
+        store_id: { type: [string, "null"] }
+    MessageResponse:
+      type: object
+      required: [message_id, status, answer, meta, calculations, figures_verified, links]
+      properties:
+        message_id: { type: string }
+        status:
+          type: string
+          enum: [answered, out_of_scope, insufficient_data]
+          description: Les deux derniers cas évitent toute invention ; `answer` explique ce qui n'est pas possible.
+        answer: { type: string }
+        meta: { $ref: "#/components/schemas/Meta" }
+        calculations:
+          type: array
+          items: { $ref: "#/components/schemas/ToolCalculation" }
+        figures_verified:
+          type: boolean
+          description: Vrai si chaque nombre de `answer` est confirmé par les données backend retournées.
+        links:
+          type: array
+          items: { $ref: "#/components/schemas/UiLink" }
+        backend_calls:
+          type: array
+          description: Appels backend effectués pour produire la réponse, dans l'ordre.
+          items: { $ref: "#/components/schemas/BackendCall" }
+    BackendCall:
+      type: object
+      required: [parameters, status]
+      properties:
+        route: { type: [string, "null"], description: "Route backend choisie (nulle pour une question générale)." }
+        function: { type: [string, "null"], description: "Fonction Python réellement exécutée (nulle si non appelée)." }
+        parameters: { type: object, additionalProperties: true, description: "Paramètres extraits de la question." }
+        status:
+          type: string
+          enum: [backend_data, no_data, needs_parameters, backend_error, backend_not_implemented, general_question]
+        error_code: { type: [string, "null"] }
+    ConversationDetail:
+      type: object
+      required: [conversation_id, messages]
+      properties:
+        conversation_id: { type: string }
+        messages:
+          type: array
+          items:
+            type: object
+            required: [role, content, horodatage]
+            properties:
+              role: { type: string, enum: [user, assistant] }
+              content: { type: string }
+              timestamp: { type: string, format: date-time }
+              details:
+                oneOf:
+                  - $ref: "#/components/schemas/MessageResponse"
+                  - type: "null"
+    Suggestions:
+      type: object
+      required: [suggestions]
+      properties:
+        suggestions:
+          type: array
+          items: { type: string }
