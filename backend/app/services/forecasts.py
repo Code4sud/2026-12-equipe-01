@@ -1,6 +1,11 @@
 """Deterministic consumption forecasts at 1, 3 and 6 months.
 
-Reference: Jay/documents/previsions-ruptures-spec/document.md.
+This engine forecasts DEMAND (outbound consumption), not stock-outs: it never
+reads `stocks_magasins.csv` for the amounts and knows nothing of coverage. The
+stock-out alerts live in `services/analytics.py` (`/alerts`) and do not call
+this module.
+
+Reference: Jay/documents/previsions-consommation-spec/document.md.
 Every number comes from the CSV movement lines through the formulas below; no
 language model is involved and the stock file is never read for the amounts
 (only to resolve a category or a store list). Same inputs and same

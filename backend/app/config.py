@@ -17,9 +17,10 @@ SCORE_WEIGHTS = {"price": 0.6, "lead_time": 0.3, "availability": 0.1}
 DORMANT_THRESHOLDS_MONTHS = [6, 12, 24]
 
 # ---------- Forecasts (P3) ----------
-# Spec: Jay/documents/previsions-ruptures-spec/document.md (§ 8).
+# Spec: Jay/documents/previsions-consommation-spec/document.md (§ 8).
 # These constants are distinct from the brief's consumption window on purpose:
-# a forecast never reuses avg_daily_consumption (see spec § 7).
+# a forecast never reuses avg_daily_consumption (see spec § 7), and a forecast
+# never feeds an alert: /alerts keeps reading the brief's 180-day window.
 FORECAST_HORIZONS_MONTHS = [1, 3, 6]
 # Calendar months CLOSED before data_date; the current month is excluded.
 FORECAST_WINDOW_MONTHS = 24

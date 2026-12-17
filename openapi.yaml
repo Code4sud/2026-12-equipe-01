@@ -208,6 +208,10 @@ paths:
         Références dont la couverture (jours) est inférieure au délai de réapprovisionnement
         fournisseur, compte tenu de la consommation récente (scénario 3 du jury).
         Résultats précalculés par le traitement d'import, triés par criticité décroissante.
+        Une alerte est un CONSTAT sur le stock disponible (`stocks_magasins.csv`), calculé sur
+        `avg_daily_consumption` à 180 jours. Elle ne consomme aucune prévision : `/forecasts`
+        projette des volumes de consommation sur 1, 3 et 6 mois, sans lire le stock. Les deux
+        routes sont disjointes et ne s'appellent jamais l'une l'autre.
       x-priority: P1
       x-roles: [store_manager, central_manager]
       parameters:
@@ -284,7 +288,10 @@ paths:
       operationId: listForecasts
       summary: Prévisions agrégées à 1, 3 et 6 mois
       description: |
-        Prévisions de consommation par magasin ou consolidées. Chacune porte un indice de fiabilité
+        Prévisions de CONSOMMATION (sorties) par magasin ou consolidées, en unités. Ce n'est pas une
+        alerte de rupture : la route ne lit jamais `stocks_magasins.csv` pour les quantités et ne
+        dit rien d'une couverture de stock. Voir `/alerts` pour la rupture, qui elle ne consomme
+        aucune prévision. Chacune porte un indice de fiabilité
         (HIGH, MEDIUM, LOW) fondé sur la profondeur d'historique, la densité des mois non nuls et
         le nombre d'événements de sortie ; l'intervalle `low`/`high` est une fourchette centrale à 80 %,
         jamais des bornes garanties.
