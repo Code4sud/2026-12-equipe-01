@@ -19,8 +19,8 @@ from ..deps import (
     CurrentUser,
     error_responses,
 )
-from ..errors import not_implemented
 from ..schemas.models import DecisionBody, Proposal, ProposalCreate, RejectBody
+from ..services import proposals as proposals_service
 
 router = APIRouter(tags=["Page 2 · Human validation"])
 
@@ -36,7 +36,7 @@ ProposalIdPath = Annotated[str, Path(alias="proposal_id", description="Identifia
     responses=error_responses(ERR_400, ERR_401, ERR_403, ERR_404, ERR_422),
 )
 def create_proposal(user: CurrentUser, body: ProposalCreate) -> Proposal:
-    raise not_implemented("createProposal")
+    return proposals_service.create_proposal(user, body)
 
 
 @router.get(
@@ -47,7 +47,7 @@ def create_proposal(user: CurrentUser, body: ProposalCreate) -> Proposal:
     responses=error_responses(ERR_401, ERR_403, ERR_404),
 )
 def get_proposal(user: CurrentUser, proposal_id: ProposalIdPath) -> Proposal:
-    raise not_implemented("getProposal")
+    return proposals_service.get_proposal(user, proposal_id)
 
 
 @router.post(
@@ -60,7 +60,7 @@ def get_proposal(user: CurrentUser, proposal_id: ProposalIdPath) -> Proposal:
 def validate_proposal(
     user: CurrentUser, proposal_id: ProposalIdPath, body: DecisionBody | None = None
 ) -> Proposal:
-    raise not_implemented("validateProposal")
+    return proposals_service.validate_proposal(user, proposal_id, body)
 
 
 @router.post(
@@ -73,4 +73,4 @@ def validate_proposal(
 def reject_proposal(
     user: CurrentUser, proposal_id: ProposalIdPath, body: RejectBody
 ) -> Proposal:
-    raise not_implemented("rejectProposal")
+    return proposals_service.reject_proposal(user, proposal_id, body)
