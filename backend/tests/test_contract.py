@@ -74,8 +74,8 @@ def test_stub_returns_501_with_error_shape():
         "/api/v1/auth/login",
         json={"username": "demo_central", "password": "motdepasse_demo"},
     ).json()["access_token"]
-    r = client.get(
-        "/api/v1/alerts",
+    r = client.post(
+        "/api/v1/assistant/conversations",
         headers={"Authorization": f"Bearer {token}"},
     )
     assert r.status_code == 501
