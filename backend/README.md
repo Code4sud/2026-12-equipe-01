@@ -1,48 +1,40 @@
-# Connexion à l'agent Oreus
+# Backend STOCK-IA (FastAPI)
 
-Backend FastAPI minimal : il transmet les conversations à l'agent Oreus avec la clé d'organisation stockée côté serveur dans `backend/.env`. Il n'héberge pas de frontend et ne charge pas les CSV du projet.
+## Règle de nommage
 
-## Démarrer
+Le naming est **entièrement en anglais**, sur le fil comme dans le code ; le français ne
+reste que dans la documentation (texte visible de l'API, pas les identifiants).
+
+- **Anglais** : chemins d'URL (`/stores`, `/dormant-stock`, `/parts/{part_id}/forecast`), clés
+  JSON, noms de schémas (`PartSummary`, `Alert`, `DormantItem`…), paramètres de requête et de
+  chemin (`store_id`, `threshold_months`, `q`), `operationId`, tags, valeurs d'énumération
+  (`"pending"`, `"transfer"`, `"CRITICAL"`) — donc tout `openapi.yaml` côté identifiants.
+  Idem côté Python : modules, fonctions, variables, membres d'énumération, noms de tests.
+- **Français** : la prose de la doc — `description` du contrat, `summary` et descriptions des
+  routes, messages d'erreur renvoyés au client, description du schéma `Meta`.
+
+Comme le fil est anglais, les champs Pydantic de `app/schemas/models.py` portent le même nom
+que les clés du contrat : plus aucun alias FastAPI.
+
+```python
+# deps.py
+StoreIdQuery = Annotated[str | None, Query(..., description="Filtre sur un magasin...")]
+# dashboard.py
+def list_alerts(user: CurrentUser, store_id: StoreIdQuery = None, ...) -> AlertList: ...
+```
+
+Seule exception, venue du terrain : **les en-têtes des 5 CSV restent en français**
+(`id_magasin`, `pmp_euro`, `quantite_min_commande`). La couche persistance les mappe vers les
+champs anglais (`store_id`, `weighted_avg_cost_eur`, `min_order_quantity`) ; le client ne voit
+jamais un en-tête CSV. C'est là, et seulement là, qu'il faut lire le français.
+
+**Commentaires et docstrings** : en anglais, comme le code.
+
+## Vérifier
 
 ```bash
-cd backend
-python3 -m venv .venv
-source .venv/bin/activate
-pip install -r ia/requirements.txt
-cp .env.example .env
-# Renseigner API_KEY dans .env
-uvicorn ia.main:app --reload
+.venv/bin/python -m pytest tests -q
 ```
 
-La documentation interactive est disponible sur `http://localhost:8000/docs`; l'état du service est disponible sur `/health`. Dans Swagger, ouvre `POST /api/v1/assistant/chat`, clique sur **Try it out**, puis exécute l'exemple `{"question":"J'ai besoin de 4 pièces P000123 à MAG_01, lance la cascade.","history":[]}`.
-
-## Configuration
-
-- `API_KEY` : clé API Oreus de type agent.
-- `OREUS_BASE_URL` : hôte Oreus, par défaut `https://app.oreus.ai`.
-- `OREUS_AGENT_ID` : facultatif; sans valeur, le service choisit le premier agent accessible avec la clé.
-
-## Routage simulé des questions
-
-`POST /api/v1/assistant/chat` repère le sujet et simule l'appel au service correspondant du contrat :
-
-- alerte ou rupture → `/alerts`
-- pièce, référence ou compatibilité → `/parts/search`
-- stock dormant → `/dormants`
-- prévision → `/forecasts`
-- besoin, commande, réapprovisionnement ou transfert → `/cascade`
-
-Les données simulées servent à tester l'orchestration dans Swagger, sans lire les CSV. Elles sont explicitement signalées dans le contexte envoyé à Oreus et dans `meta.simulation`; elles ne représentent pas l'état réel du stock. Les en-têtes `X-Demo-Service-Route` et `X-Data-Mode` indiquent le service sélectionné et le mode de démonstration.
-
-Corps de la requête (l'historique est facultatif) :
-
-```json
-{
-  "question": "J'ai besoin de 4 pièces P000123 à MAG_01, lance la cascade.",
-  "history": []
-}
-```
-
-La réponse contient `reponse`, `meta`, `calculs`, `chiffres_verifies` et `liens`. Un jeton utilisateur facultatif peut être transmis avec `x-oreus-user-authorization` pour la facturation individuelle.
-
-La clé Oreus authentifie le backend auprès d'Oreus; elle n'authentifie pas les visiteurs de ce service. Avant de l'exposer sur Internet, protégez l'endpoint par l'authentification de votre application.
+`tests/test_contract.py` échoue si un chemin, un paramètre ou un `operationId` diverge
+de `openapi.yaml`.
