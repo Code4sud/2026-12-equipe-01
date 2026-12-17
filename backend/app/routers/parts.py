@@ -25,9 +25,9 @@ from ..schemas.models import (
     PartSearchResponse,
 )
 
-router = APIRouter(tags=["Page 2 · Recherche de pièce"])
+router = APIRouter(tags=["Page 2 · Part lookup"])
 
-PartIdPath = Annotated[str, Path(alias="id_piece", description="Référence de la pièce.")]
+PartIdPath = Annotated[str, Path(alias="part_id", description="Référence de la pièce.")]
 
 
 @router.get(
@@ -42,10 +42,10 @@ def search_parts(
     text: FreeTextQuery = None,
     category: CategoryFilterQuery = None,
     vehicle_id: Annotated[
-        str | None, Query(alias="id_vehicule", description="Filtre sur le véhicule compatible.")
+        str | None, Query(alias="vehicle_id", description="Filtre sur le véhicule compatible.")
     ] = None,
     manufacturer: Annotated[
-        str | None, Query(alias="fabricant", description="Fabricant (anonymisé).")
+        str | None, Query(alias="manufacturer", description="Fabricant (anonymisé).")
     ] = None,
     store_id: StoreIdQuery = None,
     pagination: Pagination = None,
@@ -55,7 +55,7 @@ def search_parts(
 
 
 @router.get(
-    "/parts/{id_piece}",
+    "/parts/{part_id}",
     operation_id="getPart",
     summary="Fiche pièce",
     response_model=PartDetail,
@@ -69,7 +69,7 @@ def get_part(
 
 
 @router.get(
-    "/parts/{id_piece}/equivalents",
+    "/parts/{part_id}/equivalents",
     operation_id="getPartEquivalents",
     summary="Groupe d'équivalence d'une pièce",
     response_model=Equivalents,
@@ -80,7 +80,7 @@ def get_part_equivalents(user: CurrentUser, part_id: PartIdPath) -> Equivalents:
 
 
 @router.get(
-    "/parts/{id_piece}/forecast",
+    "/parts/{part_id}/forecast",
     operation_id="getPartForecast",
     summary="Prévision d'une pièce",
     response_model=ForecastList,

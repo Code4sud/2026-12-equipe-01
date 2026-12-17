@@ -16,86 +16,86 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 # ---------- Enumerations ----------
-class Categorie(StrEnum):
+class Category(StrEnum):
     AUTO = "AUTO"
     MOTO = "MOTO"
 
 
-class Criticite(StrEnum):
-    CRITIQUE = "CRITIQUE"
-    ELEVE = "ELEVE"
-    MODERE = "MODERE"
+class Criticality(StrEnum):
+    CRITICAL = "CRITICAL"
+    HIGH = "HIGH"
+    MODERATE = "MODERATE"
 
 
-class Fiabilite(StrEnum):
-    ELEVE = "ELEVE"
-    MOYEN = "MOYEN"
-    FAIBLE = "FAIBLE"
+class Reliability(StrEnum):
+    HIGH = "HIGH"
+    MEDIUM = "MEDIUM"
+    LOW = "LOW"
 
 
-class TypeFabricant(StrEnum):
+class ManufacturerType(StrEnum):
     OEM = "OEM"
-    EQUIPEMENTIER = "EQUIPEMENTIER"
+    AFTERMARKET = "AFTERMARKET"
 
 
 class Role(StrEnum):
-    STORE_MANAGER = "responsable_magasin"
-    CENTRAL_MANAGER = "gestionnaire_central"
+    STORE_MANAGER = "store_manager"
+    CENTRAL_MANAGER = "central_manager"
 
 
-class ActionSuggeree(StrEnum):
-    REBALANCE_TRANSFER = "transfert_equilibrage"
-    SUPPLIER_PREORDER = "precommande_fournisseur"
-    MONITOR = "surveiller"
+class SuggestedAction(StrEnum):
+    REBALANCE_TRANSFER = "rebalancing_transfer"
+    SUPPLIER_PREORDER = "supplier_preorder"
+    MONITOR = "monitor"
 
 
-class TendanceRecente(StrEnum):
-    RISING = "hausse"
+class RecentTrend(StrEnum):
+    RISING = "rising"
     STABLE = "stable"
-    FALLING = "baisse"
+    FALLING = "falling"
 
 
-class OptionRecommandation(StrEnum):
-    LOCAL_STOCK = "stock_local"
-    TRANSFER = "transfert"
-    SUPPLIER_ORDER = "commande_fournisseur"
-    NONE = "aucune"
+class RecommendationOption(StrEnum):
+    LOCAL_STOCK = "local_stock"
+    TRANSFER = "transfer"
+    SUPPLIER_ORDER = "supplier_order"
+    NONE = "none"
 
 
-class TypeProposition(StrEnum):
-    TRANSFER = "transfert"
-    SUPPLIER_ORDER = "commande_fournisseur"
+class ProposalType(StrEnum):
+    TRANSFER = "transfer"
+    SUPPLIER_ORDER = "supplier_order"
 
 
-class StatutProposition(StrEnum):
-    PENDING = "en_attente"
-    APPROVED = "validee"
-    REJECTED = "rejetee"
+class ProposalStatus(StrEnum):
+    PENDING = "pending"
+    APPROVED = "approved"
+    REJECTED = "rejected"
 
 
-class EvenementHistorique(StrEnum):
-    CREATED = "creee"
-    APPROVED = "validee"
-    REJECTED = "rejetee"
+class HistoryEvent(StrEnum):
+    CREATED = "created"
+    APPROVED = "approved"
+    REJECTED = "rejected"
 
 
-class StatutMessage(StrEnum):
-    ANSWERED = "repondu"
-    OUT_OF_SCOPE = "hors_perimetre"
-    INSUFFICIENT_DATA = "donnees_insuffisantes"
+class MessageStatus(StrEnum):
+    ANSWERED = "answered"
+    OUT_OF_SCOPE = "out_of_scope"
+    INSUFFICIENT_DATA = "insufficient_data"
 
 
-class PageCible(StrEnum):
+class TargetPage(StrEnum):
     DASHBOARD = "dashboard"
-    PART_CASCADE = "recherche_cascade"
+    PART_CASCADE = "part_cascade"
 
 
-class StatutHealth(StrEnum):
+class HealthStatus(StrEnum):
     OK = "ok"
     DEGRADED = "degraded"
 
 
-class EtatComposant(StrEnum):
+class ComponentState(StrEnum):
     UP = "up"
     DOWN = "down"
 
@@ -112,10 +112,10 @@ class Meta(BaseModel):
     rules_version: str
 
 
-class CalculDetail(BaseModel):
-    formule: str
-    entrees: dict[str, Any]
-    resultat: Any
+class CalculationDetail(BaseModel):
+    formula: str
+    inputs: dict[str, Any]
+    result: Any
 
 
 class Error(BaseModel):
@@ -132,419 +132,419 @@ class Pagination(BaseModel):
 
 # ---------- Transverse ----------
 class LoginRequest(BaseModel):
-    identifiant: str
-    mot_de_passe: str
+    username: str
+    password: str
 
 
 class User(BaseModel):
     id: str
-    nom: str
+    name: str
     role: Role
-    id_magasin: str | None = None
+    store_id: str | None = None
 
 
 class LoginResponse(BaseModel):
     access_token: str
     token_type: Literal["bearer"] = "bearer"
     expires_in: int
-    utilisateur: User
+    user: User
 
 
-class Magasin(BaseModel):
-    id_magasin: str
-    delai_transfert_interne_jours: float
-    cout_expedition_estime: float
+class Store(BaseModel):
+    store_id: str
+    internal_transfer_days: float
+    estimated_shipping_cost: float
 
 
-class MagasinList(BaseModel):
+class StoreList(BaseModel):
     meta: Meta
-    items: list[Magasin]
+    items: list[Store]
 
 
-class FichierFraicheur(BaseModel):
-    fichier: str
-    date_donnees: date
+class FileFreshness(BaseModel):
+    file: str
+    data_date: date
 
 
 class Freshness(BaseModel):
-    fichiers: list[FichierFraicheur]
+    files: list[FileFreshness]
 
 
-class PonderationsScoreFournisseur(BaseModel):
-    prix: float
-    delai: float
-    disponibilite: float
+class SupplierScoreWeights(BaseModel):
+    price: float
+    lead_time: float
+    availability: float
 
 
-class FormuleRegle(BaseModel):
-    nom: str
+class FormulaRule(BaseModel):
+    name: str
     expression: str
 
 
 class RulesConfig(BaseModel):
     version: str
-    coefficient_securite: float
-    ponderations_score_fournisseur: PonderationsScoreFournisseur
-    seuils_dormants_mois: list[int]
-    formules: list[FormuleRegle]
+    safety_coefficient: float
+    supplier_score_weights: SupplierScoreWeights
+    dormant_thresholds_months: list[int]
+    formulas: list[FormulaRule]
 
 
 class Health(BaseModel):
-    status: StatutHealth
-    database: EtatComposant
-    oreus_sdk: EtatComposant
+    status: HealthStatus
+    database: ComponentState
+    oreus_sdk: ComponentState
 
 
 # ---------- Dashboard ----------
-class PerimetreDashboard(BaseModel):
-    id_magasin: str | None = None
-    categorie: Categorie | None = None
+class DashboardScope(BaseModel):
+    store_id: str | None = None
+    category: Category | None = None
 
 
-class CompteursAlertes(BaseModel):
-    critique: int
-    eleve: int
-    modere: int
+class AlertCounters(BaseModel):
+    critical: int
+    high: int
+    moderate: int
 
 
-class CompteursDormants(BaseModel):
-    seuil_mois: int
-    nb_references: int
-    valeur_immobilisee_ht: float
+class DormantCounters(BaseModel):
+    threshold_months: int
+    reference_count: int
+    tied_up_value_excl_tax: float
 
 
 class DashboardSummary(BaseModel):
     meta: Meta
-    perimetre: PerimetreDashboard
-    valeur_stock_ht: float
-    alertes: CompteursAlertes
-    dormants: CompteursDormants
-    economies_potentielles_ht: float
+    scope: DashboardScope
+    stock_value_excl_tax: float
+    alerts: AlertCounters
+    dormant_stock: DormantCounters
+    potential_savings_excl_tax: float
 
 
-class Alerte(BaseModel):
-    id_alerte: str
-    id_magasin: str
-    id_piece: str
-    designation: str
-    categorie: Categorie | None = None
-    criticite: Criticite
-    stock_disponible: float
-    consommation_moyenne_jour: float
-    couverture_jours: float
-    delai_appro_jours: float
-    action_suggeree: ActionSuggeree | None = None
+class Alert(BaseModel):
+    alert_id: str
+    store_id: str
+    part_id: str
+    description: str
+    category: Category | None = None
+    criticality: Criticality
+    available_stock: float
+    avg_daily_consumption: float
+    coverage_days: float
+    replenishment_lead_days: float
+    suggested_action: SuggestedAction | None = None
 
 
-class AlerteDetail(Alerte):
+class AlertDetail(Alert):
     meta: Meta
-    calcul: CalculDetail
-    tendance_recente: TendanceRecente | None = None
+    calculation: CalculationDetail
+    recent_trend: RecentTrend | None = None
     trace_id: str | None = None
 
 
-class AlerteList(BaseModel):
+class AlertList(BaseModel):
     meta: Meta
-    items: list[Alerte]
+    items: list[Alert]
     pagination: Pagination
 
 
 class Redistribution(BaseModel):
-    id_magasin_cible: str
-    motif: str
+    target_store_id: str
+    reason: str
 
 
-class Dormant(BaseModel):
-    id_magasin: str
-    id_piece: str
-    designation: str
-    categorie: Categorie | None = None
-    derniere_sortie: date | None = None
-    mois_sans_sortie: int
-    quantite: float
-    pmp_euro: float
-    valeur_immobilisee_ht: float
+class DormantItem(BaseModel):
+    store_id: str
+    part_id: str
+    description: str
+    category: Category | None = None
+    last_outbound_date: date | None = None
+    months_without_outbound: int
+    quantity: float
+    weighted_avg_cost_eur: float
+    tied_up_value_excl_tax: float
     redistribution: Redistribution | None = None
 
 
 class DormantList(BaseModel):
     meta: Meta
-    seuil_mois: int
-    valeur_totale_ht: float
-    items: list[Dormant]
+    threshold_months: int
+    total_value_excl_tax: float
+    items: list[DormantItem]
     pagination: Pagination
 
 
-class PrevisionPoint(BaseModel):
-    periode: str = Field(..., description="Mois au format AAAA-MM.")
-    reel: float | None = None
-    prevu: float | None = None
-    bas: float | None = None
-    haut: float | None = None
+class ForecastPoint(BaseModel):
+    period: str = Field(..., description="Mois au format AAAA-MM.")
+    actual: float | None = None
+    forecasted: float | None = None
+    low: float | None = None
+    high: float | None = None
 
 
-class PerimetrePrevision(BaseModel):
-    id_magasin: str | None = None
-    id_piece: str | None = None
-    categorie: Categorie | None = None
+class ForecastScope(BaseModel):
+    store_id: str | None = None
+    part_id: str | None = None
+    category: Category | None = None
 
 
 HorizonMonths = Literal[1, 3, 6]
 
 
-class Prevision(BaseModel):
-    perimetre: PerimetrePrevision
-    horizon_mois: HorizonMonths
-    quantite_prevue: float
-    fiabilite: Fiabilite
-    motif_fiabilite: str | None = None
-    methode: str
-    serie: list[PrevisionPoint]
+class Forecast(BaseModel):
+    scope: ForecastScope
+    horizon_months: HorizonMonths
+    forecasted_quantity: float
+    reliability: Reliability
+    reliability_reason: str | None = None
+    method: str
+    series: list[ForecastPoint]
 
 
 class ForecastList(BaseModel):
     meta: Meta
-    items: list[Prevision]
+    items: list[Forecast]
 
 
 # ---------- Parts ----------
-class StockMagasin(BaseModel):
-    id_magasin: str
-    stock_physique: float
-    stock_reserve: float
-    stock_disponible: float
-    seuil_min: float
-    pmp_euro: float
+class StoreStock(BaseModel):
+    store_id: str
+    physical_stock: float
+    reserved_stock: float
+    available_stock: float
+    min_threshold: float
+    weighted_avg_cost_eur: float
 
 
-class PieceResume(BaseModel):
-    id_piece: str
-    designation: str
-    categorie: Categorie | None = None
-    id_equivalence: str
-    fabricant_anon: str | None = None
-    type_fabricant: TypeFabricant | None = None
-    stock_disponible: float | None = None
+class PartSummary(BaseModel):
+    part_id: str
+    description: str
+    category: Category | None = None
+    equivalence_id: str
+    manufacturer_anon: str | None = None
+    manufacturer_type: ManufacturerType | None = None
+    available_stock: float | None = None
 
 
 class PartSearchResponse(BaseModel):
     meta: Meta
-    items: list[PieceResume]
+    items: list[PartSummary]
     pagination: Pagination
 
 
-class PartDetail(PieceResume):
+class PartDetail(PartSummary):
     meta: Meta
-    ids_vehicules_compatibles: list[str]
-    stock: StockMagasin | None = None
+    compatible_vehicle_ids: list[str]
+    stock: StoreStock | None = None
 
 
 class Equivalents(BaseModel):
     meta: Meta
-    id_equivalence: str
-    pieces: list[PieceResume]
+    equivalence_id: str
+    parts: list[PartSummary]
 
 
 # ---------- Cascade ----------
 class CascadeRequest(BaseModel):
-    id_magasin: str
-    id_piece: str
-    quantite: int = Field(..., ge=1)
+    store_id: str
+    part_id: str
+    quantity: int = Field(..., ge=1)
 
 
-class EquivalentsEvalue(BaseModel):
-    id_piece: str
-    type_fabricant: TypeFabricant | None = None
-    stock_disponible: float
+class EvaluatedEquivalent(BaseModel):
+    part_id: str
+    manufacturer_type: ManufacturerType | None = None
+    available_stock: float
 
 
-class Niveau1Local(BaseModel):
-    niveau: Literal[1] = 1
-    statut: Literal["couvert", "partiel", "insuffisant"]
-    quantite_demandee: float
-    stock_disponible_exact: float
-    equivalents_evalues: list[EquivalentsEvalue]
-    quantite_couverte: float
-    calcul: CalculDetail
+class Level1Local(BaseModel):
+    level: Literal[1] = 1
+    status: Literal["covered", "partial", "insufficient"]
+    requested_quantity: float
+    exact_available_stock: float
+    evaluated_equivalents: list[EvaluatedEquivalent]
+    covered_quantity: float
+    calculation: CalculationDetail
 
 
-class CandidatTransfert(BaseModel):
-    id_magasin: str
-    id_piece: str
-    type_fabricant: TypeFabricant | None = None
-    stock_disponible: float | None = None
-    stock_securite: float | None = None
-    qte_cessible: float
-    quantite_proposee: float
-    risque_rupture_cedant: bool
-    delai_transfert_jours: float
-    cout_expedition: float
-    cout_total_transfert: float
-    calcul: CalculDetail | None = None
+class TransferCandidate(BaseModel):
+    store_id: str
+    part_id: str
+    manufacturer_type: ManufacturerType | None = None
+    available_stock: float | None = None
+    safety_stock: float | None = None
+    transferable_quantity: float
+    proposed_quantity: float
+    donor_stockout_risk: bool
+    transfer_days: float
+    shipping_cost: float
+    total_transfer_cost: float
+    calculation: CalculationDetail | None = None
 
 
-class Niveau2Mutualisation(BaseModel):
-    niveau: Literal[2] = 2
-    statut: Literal["couvert", "partiel", "aucun_candidat", "non_evalue"]
-    quantite_couverte: float
-    candidats: list[CandidatTransfert]
+class Level2Pooling(BaseModel):
+    level: Literal[2] = 2
+    status: Literal["covered", "partial", "no_candidate", "not_evaluated"]
+    covered_quantity: float
+    candidates: list[TransferCandidate]
 
 
-class OffreFournisseur(BaseModel):
-    rang: int
-    id_fournisseur: str
-    id_piece: str
-    type_fabricant: TypeFabricant | None = None
-    prix_unitaire_ht: float
-    quantite_min_commande: float | None = None
-    quantite_commandee: float
-    prix_total_ht: float
-    delai_livraison_jours: float
-    disponible_immediatement: bool | None = None
+class SupplierOffer(BaseModel):
+    rank: int
+    supplier_id: str
+    part_id: str
+    manufacturer_type: ManufacturerType | None = None
+    unit_price_excl_tax: float
+    min_order_quantity: float | None = None
+    ordered_quantity: float
+    total_price_excl_tax: float
+    delivery_days: float
+    immediately_available: bool | None = None
     score: float = Field(..., ge=0, le=100)
 
 
-class PoidsScore(BaseModel):
-    prix: float
-    delai: float
-    disponibilite: float
+class ScoreWeights(BaseModel):
+    price: float
+    lead_time: float
+    availability: float
 
 
-class Niveau3Fournisseurs(BaseModel):
-    niveau: Literal[3] = 3
-    statut: Literal["evalue", "aucune_offre"]
-    poids: PoidsScore | None = None
-    offres: list[OffreFournisseur]
+class Level3Suppliers(BaseModel):
+    level: Literal[3] = 3
+    status: Literal["evaluated", "no_offers"]
+    weights: ScoreWeights | None = None
+    offers: list[SupplierOffer]
 
 
-class ComparaisonTransfertAchat(BaseModel):
-    id_fournisseur_reference: str
-    cout_transfert_ht: float
-    cout_achat_ht: float
-    economie_ht: float
-    delai_transfert_jours: float
-    delai_achat_jours: float
-    gain_delai_jours: float
-    calcul: CalculDetail | None = None
+class TransferVsPurchase(BaseModel):
+    reference_supplier_id: str
+    transfer_cost_excl_tax: float
+    purchase_cost_excl_tax: float
+    savings_excl_tax: float
+    transfer_days: float
+    purchase_lead_days: float
+    lead_time_gain_days: float
+    calculation: CalculationDetail | None = None
 
 
-class Recommandation(BaseModel):
-    option: OptionRecommandation
-    id_source: str | None = None
-    id_piece: str | None = None
-    quantite: float | None = None
-    cout_total_ht: float | None = None
-    comparaison: ComparaisonTransfertAchat | None = None
-    justification: str
+class Recommendation(BaseModel):
+    option: RecommendationOption
+    source_id: str | None = None
+    part_id: str | None = None
+    quantity: float | None = None
+    total_cost_excl_tax: float | None = None
+    comparison: TransferVsPurchase | None = None
+    rationale: str
 
 
-class DemandeCascade(BaseModel):
-    id_magasin: str
-    id_piece: str
-    quantite: int
+class CascadeRequestData(BaseModel):
+    store_id: str
+    part_id: str
+    quantity: int
 
 
-CascadeLevel = Niveau1Local | Niveau2Mutualisation | Niveau3Fournisseurs
+CascadeLevel = Level1Local | Level2Pooling | Level3Suppliers
 
 
 class DecisionTrace(BaseModel):
     trace_id: str
     meta: Meta
-    demande: DemandeCascade
-    niveau_atteint: Literal[1, 2, 3]
-    niveaux: list[CascadeLevel]
-    recommandation: Recommandation
-    cree_le: datetime
-    cree_par: str
+    request: CascadeRequestData
+    level_reached: Literal[1, 2, 3]
+    levels: list[CascadeLevel]
+    recommendation: Recommendation
+    created_at: datetime
+    created_by: str
 
 
 # ---------- Propositions ----------
 class ProposalCreate(BaseModel):
     trace_id: str
-    option: TypeProposition
-    id_source: str
-    commentaire: str | None = Field(default=None, max_length=500)
+    option: ProposalType
+    source_id: str
+    comment: str | None = Field(default=None, max_length=500)
 
 
 class DecisionBody(BaseModel):
-    commentaire: str | None = Field(default=None, max_length=500)
+    comment: str | None = Field(default=None, max_length=500)
 
 
 class RejectBody(BaseModel):
-    commentaire: str = Field(..., min_length=1, max_length=500)
+    comment: str = Field(..., min_length=1, max_length=500)
 
 
-class HistoriqueItem(BaseModel):
-    horodatage: datetime
-    evenement: EvenementHistorique
-    utilisateur: str
-    commentaire: str | None = None
+class HistoryItem(BaseModel):
+    timestamp: datetime
+    event: HistoryEvent
+    user: str
+    comment: str | None = None
 
 
 class Proposal(BaseModel):
-    id_proposition: str
+    proposal_id: str
     trace_id: str
-    type: TypeProposition
-    statut: StatutProposition
-    id_magasin_demandeur: str
-    id_piece: str
-    quantite: float
-    id_source: str
-    cout_total_ht: float
-    economie_vs_achat_ht: float | None = None
-    gain_delai_jours: float | None = None
-    cree_par: str
-    cree_le: datetime
-    decide_par: str | None = None
-    decide_le: datetime | None = None
-    commentaire_decision: str | None = None
-    historique: list[HistoriqueItem]
+    type: ProposalType
+    status: ProposalStatus
+    requesting_store_id: str
+    part_id: str
+    quantity: float
+    source_id: str
+    total_cost_excl_tax: float
+    savings_vs_purchase_excl_tax: float | None = None
+    lead_time_gain_days: float | None = None
+    created_by: str
+    created_at: datetime
+    decided_by: str | None = None
+    decided_at: datetime | None = None
+    decision_comment: str | None = None
+    history: list[HistoryItem]
 
 
 # ---------- Assistant ----------
 class Conversation(BaseModel):
-    id_conversation: str
-    cree_le: datetime
+    conversation_id: str
+    created_at: datetime
 
 
 class MessageRequest(BaseModel):
-    contenu: str = Field(..., min_length=1, max_length=2000)
+    content: str = Field(..., min_length=1, max_length=2000)
 
 
-class CalculOutil(BaseModel):
-    outil: str
-    parametres: dict[str, Any]
-    formule: str
-    resultat: Any
+class ToolCalculation(BaseModel):
+    tool: str
+    parameters: dict[str, Any]
+    formula: str
+    result: Any
 
 
-class LienUI(BaseModel):
-    page: PageCible
+class UiLink(BaseModel):
+    page: TargetPage
     trace_id: str | None = None
-    id_piece: str | None = None
-    id_magasin: str | None = None
+    part_id: str | None = None
+    store_id: str | None = None
 
 
 class MessageResponse(BaseModel):
-    id_message: str
-    statut: StatutMessage
-    reponse: str
+    message_id: str
+    status: MessageStatus
+    answer: str
     meta: Meta
-    calculs: list[CalculOutil]
-    chiffres_verifies: bool
-    liens: list[LienUI]
+    calculations: list[ToolCalculation]
+    figures_verified: bool
+    links: list[UiLink]
 
 
-class MessageHistorique(BaseModel):
-    role: Literal["utilisateur", "assistant"]
-    contenu: str
-    horodatage: datetime
+class HistoryMessage(BaseModel):
+    role: Literal["user", "assistant"]
+    content: str
+    timestamp: datetime
     details: MessageResponse | None = None
 
 
 class ConversationDetail(BaseModel):
-    id_conversation: str
-    messages: list[MessageHistorique]
+    conversation_id: str
+    messages: list[HistoryMessage]
 
 
 class Suggestions(BaseModel):

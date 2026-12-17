@@ -12,7 +12,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from .config import DEMO_USERS
 from .errors import ApiError
-from .schemas.models import Categorie, Error, Role, User
+from .schemas.models import Category, Error, Role, User
 from .security import decode_token
 
 bearer_scheme = HTTPBearer(auto_error=False)
@@ -66,8 +66,8 @@ def resolve_store_scope(user: User, store_id: str | None) -> str | None:
     """
     if user.role is Role.STORE_MANAGER:
         if store_id is None:
-            return user.id_magasin
-        if store_id != user.id_magasin:
+            return user.store_id
+        if store_id != user.store_id:
             raise ApiError(
                 403,
                 "forbidden_scope",
@@ -78,7 +78,7 @@ def resolve_store_scope(user: User, store_id: str | None) -> str | None:
 
 def enforce_store_scope(user: User, store_id: str) -> None:
     """Store isolation on an explicit request (cascade, proposal)."""
-    if user.role is Role.STORE_MANAGER and store_id != user.id_magasin:
+    if user.role is Role.STORE_MANAGER and store_id != user.store_id:
         raise ApiError(
             403,
             "forbidden_scope",
@@ -90,14 +90,14 @@ def enforce_store_scope(user: User, store_id: str) -> None:
 StoreIdQuery = Annotated[
     str | None,
     Query(
-        alias="id_magasin",
+        alias="store_id",
         description="Filtre par magasin (voir règle de cloisonnement).",
         examples=["MAG_01"],
     ),
 ]
 CategoryFilterQuery = Annotated[
-    Categorie | None,
-    Query(alias="categorie", description="Parc concerné : AUTO ou MOTO."),
+    Category | None,
+    Query(alias="category", description="Parc concerné : AUTO ou MOTO."),
 ]
 FreeTextQuery = Annotated[
     str | None,

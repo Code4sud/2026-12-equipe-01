@@ -22,7 +22,7 @@ from ..deps import (
 from ..errors import not_implemented
 from ..schemas.models import DecisionBody, Proposal, ProposalCreate, RejectBody
 
-router = APIRouter(tags=["Page 2 · Validation humaine"])
+router = APIRouter(tags=["Page 2 · Human validation"])
 
 ProposalIdPath = Annotated[str, Path(alias="proposal_id", description="Identifiant de la proposition.")]
 

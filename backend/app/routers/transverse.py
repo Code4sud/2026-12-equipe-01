@@ -17,22 +17,22 @@ from ..deps import CurrentUser, ERR_401, ERR_403, ERR_404, error_responses, get_
 from ..errors import ApiError, not_implemented
 from ..persistence.health import check_database
 from ..schemas.models import (
-    EtatComposant,
+    ComponentState,
     Error,
-    FormuleRegle,
+    FormulaRule,
     Freshness,
     Health,
     LoginRequest,
     LoginResponse,
-    MagasinList,
-    PonderationsScoreFournisseur,
+    StoreList,
+    SupplierScoreWeights,
     RulesConfig,
-    StatutHealth,
+    HealthStatus,
     User,
 )
 from ..security import create_token
 
-router = APIRouter(tags=["Transverse"])
+router = APIRouter(tags=["Cross-cutting"])
 
 PUBLIC = {"security": []}
 
@@ -53,14 +53,14 @@ PUBLIC = {"security": []}
 )
 def login(body: LoginRequest) -> LoginResponse:
     """Exchange demo credentials for a Bearer token, keeping the contract description below."""
-    user = DEMO_USERS.get(body.identifiant)
-    if user is None or DEMO_PASSWORDS.get(body.identifiant) != body.mot_de_passe:
+    user = DEMO_USERS.get(body.username)
+    if user is None or DEMO_PASSWORDS.get(body.username) != body.password:
         raise ApiError(401, "invalid_credentials", "Identifiant ou mot de passe incorrect.")
-    token, expires_in = create_token(body.identifiant)
+    token, expires_in = create_token(body.username)
     return LoginResponse(
         access_token=token,
         expires_in=expires_in,
-        utilisateur=user.model_copy(update={"id": body.identifiant}),
+        user=user.model_copy(update={"id": body.username}),
     )
 
 
@@ -76,13 +76,13 @@ def get_me(user: Annotated[User, Depends(get_current_user)]) -> User:
 
 
 @router.get(
-    "/magasins",
+    "/stores",
     operation_id="listMagasins",
     summary="Magasins et paramètres de transfert",
-    response_model=MagasinList,
+    response_model=StoreList,
     responses=error_responses(ERR_401),
 )
-def list_stores(user: CurrentUser) -> MagasinList:
+def list_stores(user: CurrentUser) -> StoreList:
     raise not_implemented("listMagasins")
 
 
@@ -107,25 +107,25 @@ def get_freshness(user: CurrentUser) -> Freshness:
 def get_rules(user: CurrentUser) -> RulesConfig:
     return RulesConfig(
         version=RULES_VERSION,
-        coefficient_securite=SECURITY_COEFFICIENT,
-        ponderations_score_fournisseur=PonderationsScoreFournisseur(**SCORE_WEIGHTS),
-        seuils_dormants_mois=DORMANT_THRESHOLDS_MONTHS,
-        formules=[
-            FormuleRegle(nom="stock_disponible", expression="stock_physique - stock_reserve"),
-            FormuleRegle(
-                nom="stock_securite",
-                expression="consommation_moyenne_jour * delai_fournisseur_jours * 1.5",
+        safety_coefficient=SECURITY_COEFFICIENT,
+        supplier_score_weights=SupplierScoreWeights(**SCORE_WEIGHTS),
+        dormant_thresholds_months=DORMANT_THRESHOLDS_MONTHS,
+        formulas=[
+            FormulaRule(name="available_stock", expression="physical_stock - reserved_stock"),
+            FormulaRule(
+                name="safety_stock",
+                expression="avg_daily_consumption * delivery_days * 1.5",
             ),
-            FormuleRegle(
-                nom="qte_cessible",
-                expression="max(0 ; stock_disponible - stock_securite)",
+            FormulaRule(
+                name="transferable_quantity",
+                expression="max(0, available_stock - safety_stock)",
             ),
-            FormuleRegle(
-                nom="couverture_jours",
-                expression="stock_disponible / max(0.01 ; consommation_moyenne_jour)",
+            FormulaRule(
+                name="coverage_days",
+                expression="available_stock / max(0.01, avg_daily_consumption)",
             ),
-            FormuleRegle(
-                nom="score_fournisseur",
+            FormulaRule(
+                name="supplier_score",
                 expression="60 % prix total HT + 30 % délai + 10 % disponibilité immédiate",
             ),
         ],
@@ -140,12 +140,12 @@ def get_rules(user: CurrentUser) -> RulesConfig:
     openapi_extra=PUBLIC,
 )
 def get_health() -> Health:
-    database = EtatComposant.UP if check_database() else EtatComposant.DOWN
+    database = ComponentState.UP if check_database() else ComponentState.DOWN
     # The assistant (Oreus SDK) is not wired yet: report it honestly.
-    oreus = EtatComposant.DOWN
-    healthy = database is EtatComposant.UP and oreus is EtatComposant.UP
+    oreus = ComponentState.DOWN
+    healthy = database is ComponentState.UP and oreus is ComponentState.UP
     return Health(
-        status=StatutHealth.OK if healthy else StatutHealth.DEGRADED,
+        status=HealthStatus.OK if healthy else HealthStatus.DEGRADED,
         database=database,
         oreus_sdk=oreus,
     )

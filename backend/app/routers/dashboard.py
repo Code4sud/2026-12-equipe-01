@@ -18,9 +18,9 @@ from ..deps import (
 )
 from ..errors import not_implemented
 from ..schemas.models import (
-    AlerteDetail,
-    AlerteList,
-    Criticite,
+    AlertDetail,
+    AlertList,
+    Criticality,
     DashboardSummary,
     DormantList,
     ForecastList,
@@ -28,7 +28,7 @@ from ..schemas.models import (
 
 router = APIRouter(tags=["Page 1 · Dashboard"])
 
-AlertIdPath = Annotated[str, Path(alias="id_alerte", description="Identifiant de l'alerte.")]
+AlertIdPath = Annotated[str, Path(alias="alert_id", description="Identifiant de l'alerte.")]
 
 
 @router.get(
@@ -51,7 +51,7 @@ def get_dashboard_summary(
     "/alerts",
     operation_id="listAlerts",
     summary="Ruptures anticipées classées par criticité",
-    response_model=AlerteList,
+    response_model=AlertList,
     responses=error_responses(ERR_401, ERR_403),
 )
 def list_alerts(
@@ -59,28 +59,28 @@ def list_alerts(
     store_id: StoreIdQuery = None,
     category: CategoryFilterQuery = None,
     criticality: Annotated[
-        Criticite | None,
-        Query(alias="criticite", description="Filtre sur la criticité."),
+        Criticality | None,
+        Query(alias="criticality", description="Filtre sur la criticité."),
     ] = None,
     pagination: Pagination = None,
-) -> AlerteList:
+) -> AlertList:
     resolve_store_scope(user, store_id)
     raise not_implemented("listAlerts")
 
 
 @router.get(
-    "/alerts/{id_alerte}",
+    "/alerts/{alert_id}",
     operation_id="getAlert",
     summary="Détail d'une alerte",
-    response_model=AlerteDetail,
+    response_model=AlertDetail,
     responses=error_responses(ERR_401, ERR_403, ERR_404),
 )
-def get_alert(user: CurrentUser, alert_id: AlertIdPath) -> AlerteDetail:
+def get_alert(user: CurrentUser, alert_id: AlertIdPath) -> AlertDetail:
     raise not_implemented("getAlert")
 
 
 @router.get(
-    "/dormants",
+    "/dormant-stock",
     operation_id="listDormants",
     summary="Stocks dormants et redistribution suggérée",
     response_model=DormantList,
@@ -89,7 +89,7 @@ def get_alert(user: CurrentUser, alert_id: AlertIdPath) -> AlerteDetail:
 def list_dormant_stock(
     user: CurrentUser,
     threshold_months: Annotated[
-        int, Query(alias="seuil_mois", description="Durée minimale sans sortie, en mois.")
+        int, Query(alias="threshold_months", description="Durée minimale sans sortie, en mois.")
     ] = 12,
     store_id: StoreIdQuery = None,
     category: CategoryFilterQuery = None,

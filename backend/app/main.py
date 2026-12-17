@@ -10,7 +10,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 
 from .errors import ApiError, api_error_handler, validation_error_handler
-from .routers import assistant, cascade, dashboard, pieces, proposals, transverse
+from .routers import assistant, cascade, dashboard, parts, proposals, transverse
 
 DESCRIPTION = """API du démonstrateur STOCK-IA (hackathon, garages auto/moto du ministère de l'Intérieur).
 
@@ -43,5 +43,5 @@ app.add_middleware(
 app.add_exception_handler(ApiError, api_error_handler)
 app.add_exception_handler(RequestValidationError, validation_error_handler)
 
-for module in (transverse, dashboard, pieces, cascade, proposals, assistant):
+for module in (transverse, dashboard, parts, cascade, proposals, assistant):
     app.include_router(module.router, prefix=API_PREFIX)

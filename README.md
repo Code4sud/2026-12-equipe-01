@@ -17,7 +17,7 @@ cp .env.example .env
 ```
 
 API : http://localhost:8000/api/v1 · Documentation interactive : http://localhost:8000/docs
-Deux comptes de démonstration : `demo_responsable` (MAG_01) et `demo_central` (vue consolidée),
+Deux comptes de démonstration : `demo_manager` (MAG_01) et `demo_central` (vue consolidée),
 mot de passe `motdepasse_demo` (surchargeable dans `.env`).
 
 Tests du contrat : `cd backend && .venv/bin/python -m pytest tests -q`

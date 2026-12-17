@@ -37,19 +37,19 @@ def test_health_is_public_and_honest():
 def test_login_and_profile():
     r = client.post(
         "/api/v1/auth/login",
-        json={"identifiant": "demo_responsable", "mot_de_passe": "motdepasse_demo"},
+        json={"username": "demo_manager", "password": "motdepasse_demo"},
     )
     assert r.status_code == 200
     token = r.json()["access_token"]
     profile = client.get("/api/v1/me", headers={"Authorization": f"Bearer {token}"})
     assert profile.status_code == 200
-    assert profile.json()["id_magasin"] == "MAG_01"
+    assert profile.json()["store_id"] == "MAG_01"
 
 
 def test_wrong_password_is_rejected():
     r = client.post(
         "/api/v1/auth/login",
-        json={"identifiant": "demo_responsable", "mot_de_passe": "faux"},
+        json={"username": "demo_manager", "password": "faux"},
     )
     assert r.status_code == 401
 
@@ -61,9 +61,9 @@ def test_protected_route_without_token():
 def test_store_scope_isolation():
     token = client.post(
         "/api/v1/auth/login",
-        json={"identifiant": "demo_responsable", "mot_de_passe": "motdepasse_demo"},
+        json={"username": "demo_manager", "password": "motdepasse_demo"},
     ).json()["access_token"]
-    r = client.get("/api/v1/alerts?id_magasin=MAG_02", headers={"Authorization": f"Bearer {token}"})
+    r = client.get("/api/v1/alerts?store_id=MAG_02", headers={"Authorization": f"Bearer {token}"})
     assert r.status_code == 403
     assert r.json()["code"] == "forbidden_scope"
 
@@ -71,12 +71,12 @@ def test_store_scope_isolation():
 def test_stub_returns_501_with_error_shape():
     token = client.post(
         "/api/v1/auth/login",
-        json={"identifiant": "demo_central", "mot_de_passe": "motdepasse_demo"},
+        json={"username": "demo_central", "password": "motdepasse_demo"},
     ).json()["access_token"]
     r = client.post(
         "/api/v1/cascade",
         headers={"Authorization": f"Bearer {token}"},
-        json={"id_magasin": "MAG_01", "id_piece": "P000123", "quantite": 4},
+        json={"store_id": "MAG_01", "part_id": "P000123", "quantity": 4},
     )
     assert r.status_code == 501
     assert r.json()["code"] == "not_implemented"

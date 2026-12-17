@@ -2,31 +2,33 @@
 
 ## Règle de nommage
 
-Deux couches, deux langues, et la frontière est le fil HTTP :
+Le naming est **entièrement en anglais**, sur le fil comme dans le code ; le français ne
+reste que dans la documentation (texte visible de l'API, pas les identifiants).
 
-- **Anglais** : tout ce qui est identifiant Python — noms de modules, fonctions, variables,
-  classes utilitaires, membres d'énumération, noms de tests, constantes d'exploitation.
-- **Français** : tout ce qui est exposé au client et figé par `openapi.yaml` — chemins d'URL,
-  clés JSON, noms de schémas (`Pieces`, `Alerte`, `Dormant`…), paramètres de requête et de
-  chemin (`id_magasin`, `seuil_mois`, `q`), `operationId`, tags.
+- **Anglais** : chemins d'URL (`/stores`, `/dormant-stock`, `/parts/{part_id}/forecast`), clés
+  JSON, noms de schémas (`PartSummary`, `Alert`, `DormantItem`…), paramètres de requête et de
+  chemin (`store_id`, `threshold_months`, `q`), `operationId`, tags, valeurs d'énumération
+  (`"pending"`, `"transfer"`, `"CRITICAL"`) — donc tout `openapi.yaml` côté identifiants.
+  Idem côté Python : modules, fonctions, variables, membres d'énumération, noms de tests.
+- **Français** : la prose de la doc — `description` du contrat, `summary` et descriptions des
+  routes, messages d'erreur renvoyés au client, description du schéma `Meta`.
 
-Les champs des modèles Pydantic de `app/schemas/models.py` sont français parce qu'ils *sont*
-les clés du contrat. Les paramètres de routeur sont anglais et portent un alias FastAPI
-(`store_id: StoreIdQuery` avec `Query(alias="id_magasin")`) : le contrat ne voit que l'alias.
+Comme le fil est anglais, les champs Pydantic de `app/schemas/models.py` portent le même nom
+que les clés du contrat : plus aucun alias FastAPI.
 
 ```python
 # deps.py
-StoreIdQuery = Annotated[str | None, Query(alias="id_magasin", ...)]
+StoreIdQuery = Annotated[str | None, Query(..., description="Filtre sur un magasin...")]
 # dashboard.py
-def list_alerts(user: CurrentUser, store_id: StoreIdQuery = None, ...) -> AlerteList: ...
+def list_alerts(user: CurrentUser, store_id: StoreIdQuery = None, ...) -> AlertList: ...
 ```
 
-Les valeurs des énumérations exposées restent en français (`"en_attente"`, `"transfert"`),
-seuls les noms des membres sont anglais (`StatutProposition.PENDING = "en_attente"`).
+Seule exception, venue du terrain : **les en-têtes des 5 CSV restent en français**
+(`id_magasin`, `pmp_euro`, `quantite_min_commande`). La couche persistance les mappe vers les
+champs anglais (`store_id`, `weighted_avg_cost_eur`, `min_order_quantity`) ; le client ne voit
+jamais un en-tête CSV. C'est là, et seulement là, qu'il faut lire le français.
 
-**Commentaires et docstrings** : en anglais, comme le code. Restent en français les textes
-qui partent sur le fil ou dans la doc OpenAPI : messages d'erreur, `summary`, descriptions
-de paramètres et d'opérations (repris du contrat), ainsi que la description du schéma `Meta`.
+**Commentaires et docstrings** : en anglais, comme le code.
 
 ## Vérifier
 

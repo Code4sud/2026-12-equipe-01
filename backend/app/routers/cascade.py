@@ -7,7 +7,7 @@ from ..deps import ERR_400, ERR_401, ERR_403, ERR_404, ERR_422, CurrentUser, err
 from ..errors import not_implemented
 from ..schemas.models import CascadeRequest, DecisionTrace
 
-router = APIRouter(tags=["Page 2 · Cascade de décision"])
+router = APIRouter(tags=["Page 2 · Decision cascade"])
 
 
 @router.post(
