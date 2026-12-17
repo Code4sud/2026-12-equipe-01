@@ -16,8 +16,8 @@ from ..deps import (
     error_responses,
     resolve_store_scope,
 )
-from ..schemas.models import Role
-from ..services import analytics
+from ..errors import not_implemented
+from ..services import forecasts as forecast_service
 from ..schemas.models import (
     AlertDetail,
     AlertList,
@@ -121,5 +121,5 @@ def list_forecasts(
         int | None, Query(description="Horizon de prévision en mois (1, 3 ou 6).")
     ] = None,
 ) -> ForecastList:
-    scope = resolve_store_scope(user, store_id)
-    return analytics.list_forecasts(scope, category, horizon)
+    scoped_store = resolve_store_scope(user, store_id)
+    return forecast_service.list_forecasts(scoped_store, category, horizon)
