@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: STOCK-IA API
-  version: 1.1.0
+  version: 1.2.0
   summary: API du démonstrateur STOCK-IA (hackathon, garages auto/moto du ministère de l'Intérieur).
   description: |
     Contrat d'interface du démonstrateur **STOCK-IA** : aide à la décision pour la mutualisation des
@@ -409,6 +409,76 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
 
+  /parts/{part_id}/stocks:
+    get:
+      tags: ["Page 2 · Part lookup"]
+      operationId: getPartStocks
+      summary: Stock d'une pièce dans chaque magasin
+      description: |
+        Stock physique, réservé, disponible, seuil et PMP de la pièce par magasin, avec totaux.
+        Un `store_manager` ne voit que son magasin.
+      x-priority: P1
+      x-roles: [store_manager, central_manager]
+      parameters:
+        - { $ref: "#/components/parameters/PartIdPath" }
+        - { $ref: "#/components/parameters/StoreIdQuery" }
+      responses:
+        "200":
+          description: Stocks de la pièce.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PartStocks" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /parts/{part_id}/suppliers:
+    get:
+      tags: ["Page 2 · Part lookup"]
+      operationId: getPartSuppliers
+      summary: Offres fournisseurs d'une pièce
+      description: Offres du catalogue fournisseurs, triées par prix unitaire puis délai.
+      x-priority: P1
+      x-roles: [store_manager, central_manager]
+      parameters:
+        - { $ref: "#/components/parameters/PartIdPath" }
+        - name: include_equivalents
+          in: query
+          required: false
+          schema: { type: boolean, default: false }
+          description: Inclure les offres des pièces équivalentes.
+      responses:
+        "200":
+          description: Offres fournisseurs.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PartSuppliers" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /parts/{part_id}/movements:
+    get:
+      tags: ["Page 2 · Part lookup"]
+      operationId: getPartMovements
+      summary: Historique des mouvements d'une pièce
+      description: Entrées et sorties de la pièce (plus récentes d'abord) et totaux mensuels.
+      x-priority: P2
+      x-roles: [store_manager, central_manager]
+      parameters:
+        - { $ref: "#/components/parameters/PartIdPath" }
+        - { $ref: "#/components/parameters/StoreIdQuery" }
+        - { $ref: "#/components/parameters/PageQuery" }
+        - { $ref: "#/components/parameters/PageSizeQuery" }
+      responses:
+        "200":
+          description: Mouvements de la pièce.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PartMovements" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
   /cascade:
     post:
       tags: ["Page 2 · Decision cascade"]
@@ -644,6 +714,49 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
+
+  /assistant/chat:
+    post:
+      tags: ["Page 3 · Assistant"]
+      operationId: chatWithAgent
+      summary: Interroger l'agent IA
+      description: |
+        Interroge l'agent Oreus dans le même service que l'API. L'assistant utilise les handlers
+        backend avec le profil de l'utilisateur connecté ; il ne fournit aucun chiffre simulé.
+        Les opérations encore non implémentées sont signalées comme indisponibles.
+      x-priority: P2
+      x-roles: [store_manager, central_manager]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AssistantChatRequest" }
+            examples:
+              free_question:
+                value: { question: "J'ai besoin de 40 pièces 0001-00207 à MAG_01, lance la cascade.", history: [] }
+      responses:
+        "200":
+          description: Réponse de l'agent et résultat backend vérifié.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MessageResponse" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "502":
+          description: L'agent Oreus est indisponible.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "503":
+          description: L'agent Oreus n'est pas configuré.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "504":
+          description: La requête vers Oreus a expiré.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
 
   /assistant/conversations:
     post:
@@ -1191,6 +1304,70 @@ components:
           type: array
           items: { $ref: "#/components/schemas/PartSummary" }
 
+    PartStocks:
+      type: object
+      required: [meta, part_id, items, total_available_stock, total_value_excl_tax]
+      properties:
+        meta: { $ref: "#/components/schemas/Meta" }
+        part_id: { type: string }
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/StoreStock" }
+        total_available_stock: { type: number }
+        total_value_excl_tax: { type: number, description: "Somme stock physique × PMP." }
+    CatalogOffer:
+      type: object
+      required: [supplier_id, part_id, unit_price_excl_tax, delivery_days, min_order_quantity, availability, immediately_available]
+      properties:
+        supplier_id: { type: string }
+        part_id: { type: string }
+        unit_price_excl_tax: { type: number }
+        delivery_days: { type: number }
+        min_order_quantity: { type: number }
+        availability: { type: string, description: "EN_STOCK, STOCK_FAIBLE ou SUR_COMMANDE." }
+        immediately_available: { type: boolean }
+    PartSuppliers:
+      type: object
+      required: [meta, part_id, items]
+      properties:
+        meta: { $ref: "#/components/schemas/Meta" }
+        part_id: { type: string }
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/CatalogOffer" }
+    MovementItem:
+      type: object
+      required: [movement_id, store_id, movement_type, quantity]
+      properties:
+        movement_id: { type: string }
+        store_id: { type: string }
+        movement_type: { type: string, description: "ENTREE ou SORTIE." }
+        quantity: { type: number }
+        movement_date: { type: [string, "null"], format: date }
+    MonthlyMovements:
+      type: object
+      required: [period, inbound, outbound]
+      properties:
+        period: { type: string, description: "Mois au format AAAA-MM." }
+        inbound: { type: number }
+        outbound: { type: number }
+    PartMovements:
+      type: object
+      required: [meta, part_id, total_inbound, total_outbound, monthly, items, pagination]
+      properties:
+        meta: { $ref: "#/components/schemas/Meta" }
+        part_id: { type: string }
+        store_id: { type: [string, "null"] }
+        total_inbound: { type: number }
+        total_outbound: { type: number }
+        monthly:
+          type: array
+          items: { $ref: "#/components/schemas/MonthlyMovements" }
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/MovementItem" }
+        pagination: { $ref: "#/components/schemas/Pagination" }
+
     # ---------- Cascade ----------
     CascadeRequest:
       type: object
@@ -1428,6 +1605,21 @@ components:
       required: [content]
       properties:
         content: { type: string, minLength: 1, maxLength: 2000 }
+    AssistantChatTurn:
+      type: object
+      required: [role, content]
+      properties:
+        role: { type: string, enum: [user, assistant] }
+        content: { type: string, minLength: 1, maxLength: 4000 }
+    AssistantChatRequest:
+      type: object
+      required: [question]
+      properties:
+        question: { type: string, minLength: 1, maxLength: 8000 }
+        history:
+          type: array
+          maxItems: 20
+          items: { $ref: "#/components/schemas/AssistantChatTurn" }
     ToolCalculation:
       type: object
       description: Appel d'un outil du moteur dont le résultat justifie la réponse.
@@ -1467,10 +1659,25 @@ components:
           items: { $ref: "#/components/schemas/ToolCalculation" }
         figures_verified:
           type: boolean
-          description: Vrai si chaque nombre de `answer` figure dans un `result` de `calculations`.
+          description: Vrai si chaque nombre de `answer` est confirmé par les données backend retournées.
         links:
           type: array
           items: { $ref: "#/components/schemas/UiLink" }
+        backend_calls:
+          type: array
+          description: Appels backend effectués pour produire la réponse, dans l'ordre.
+          items: { $ref: "#/components/schemas/BackendCall" }
+    BackendCall:
+      type: object
+      required: [parameters, status]
+      properties:
+        route: { type: [string, "null"], description: "Route backend choisie (nulle pour une question générale)." }
+        function: { type: [string, "null"], description: "Fonction Python réellement exécutée (nulle si non appelée)." }
+        parameters: { type: object, additionalProperties: true, description: "Paramètres extraits de la question." }
+        status:
+          type: string
+          enum: [backend_data, no_data, needs_parameters, backend_error, backend_not_implemented, general_question]
+        error_code: { type: [string, "null"] }
     ConversationDetail:
       type: object
       required: [conversation_id, messages]

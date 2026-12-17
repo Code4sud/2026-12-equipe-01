@@ -16,7 +16,8 @@ from ..deps import (
     error_responses,
     resolve_store_scope,
 )
-from ..errors import not_implemented
+from ..schemas.models import Role
+from ..services import analytics
 from ..schemas.models import (
     AlertDetail,
     AlertList,
@@ -43,8 +44,8 @@ def get_dashboard_summary(
     store_id: StoreIdQuery = None,
     category: CategoryFilterQuery = None,
 ) -> DashboardSummary:
-    resolve_store_scope(user, store_id)
-    raise not_implemented("getDashboardSummary")
+    scope = resolve_store_scope(user, store_id)
+    return analytics.dashboard_summary(scope, category)
 
 
 @router.get(
@@ -64,8 +65,10 @@ def list_alerts(
     ] = None,
     pagination: Pagination = None,
 ) -> AlertList:
-    resolve_store_scope(user, store_id)
-    raise not_implemented("listAlerts")
+    scope = resolve_store_scope(user, store_id)
+    return analytics.list_alerts(
+        scope, category, criticality, pagination.page, pagination.page_size
+    )
 
 
 @router.get(
@@ -76,7 +79,9 @@ def list_alerts(
     responses=error_responses(ERR_401, ERR_403, ERR_404),
 )
 def get_alert(user: CurrentUser, alert_id: AlertIdPath) -> AlertDetail:
-    raise not_implemented("getAlert")
+    return analytics.get_alert(
+        alert_id, user.store_id, restrict=user.role is Role.STORE_MANAGER
+    )
 
 
 @router.get(
@@ -95,8 +100,10 @@ def list_dormant_stock(
     category: CategoryFilterQuery = None,
     pagination: Pagination = None,
 ) -> DormantList:
-    resolve_store_scope(user, store_id)
-    raise not_implemented("listDormants")
+    scope = resolve_store_scope(user, store_id)
+    return analytics.list_dormant(
+        threshold_months, scope, category, pagination.page, pagination.page_size
+    )
 
 
 @router.get(
@@ -114,5 +121,5 @@ def list_forecasts(
         int | None, Query(description="Horizon de prévision en mois (1, 3 ou 6).")
     ] = None,
 ) -> ForecastList:
-    resolve_store_scope(user, store_id)
-    raise not_implemented("listForecasts")
+    scope = resolve_store_scope(user, store_id)
+    return analytics.list_forecasts(scope, category, horizon)

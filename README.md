@@ -11,21 +11,40 @@ _Deux ou trois phrases : le problème, la solution, pour qui._
 ```bash
 # 1. Les données (non versionnées) : déposer les 5 CSV dans data/ — voir data/README.md
 cd backend
-python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
-cp .env.example .env
+python3.11 -m venv .venv && .venv/bin/pip install -r requirements.txt
+cp -n .env.example .env
 .venv/bin/uvicorn app.main:app --reload --port 8000
 ```
 
 API : http://localhost:8000/api/v1 · Documentation interactive : http://localhost:8000/docs
+Assistant IA : `POST /api/v1/assistant/chat` avec le même jeton Bearer que les autres routes.
 Deux comptes de démonstration : `demo_manager` (MAG_01) et `demo_central` (vue consolidée),
 mot de passe `motdepasse_demo` (surchargeable dans `.env`).
 
 Tests du contrat : `cd backend && .venv/bin/python -m pytest tests -q`
 
+## Lancer avec Docker
+
+Déposez les cinq CSV dans `data/`, puis configurez Oreus dans `backend/.env` :
+
+```bash
+cp -n backend/.env.example backend/.env
+# Ajoutez votre API_KEY Oreus dans backend/.env
+docker compose up --build
+```
+
+Le backend et l'agent IA sont servis dans le même conteneur sur le port 8000 ; PostgreSQL est
+lancé à côté pour le contrôle de santé. La persistance métier reste basée sur les CSV.
+La documentation est disponible sur http://localhost:8000/docs. Si les CSV sont dans un autre
+dossier, définissez `STOCK_IA_DATA_DIR` (par exemple `./STOCK-IA_Dataset_Hackathon_3_Magasins`)
+avant `docker compose up`.
+
 État actuel : contrat figé, socle transverse en place (`/stores`, `/meta/freshness`), cascade de
-disponibilité niveaux 1 à 3, recherche et fiche pièce, équivalences, et le cycle de vie des
-propositions (création depuis une trace, validation ou rejet humain). Restent en stubs (501) :
-alertes, stock dormant, prévisions et l'agent Oreus.
+disponibilité niveaux 1 à 3, recherche et fiche pièce, équivalences, stocks par magasin, offres
+fournisseurs et mouvements d'une pièce, tableau de bord, alertes de rupture, stock dormant,
+prévisions, le cycle de vie des propositions (création depuis une trace, validation ou rejet
+humain) et l'assistant IA (`/assistant/chat`, `/assistant/suggestions`), qui route chaque
+question vers ces routes. Restent en stubs (501) : les routes de conversation avec historique.
 
 ## Publier sur le site du hackathon
 

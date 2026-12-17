@@ -5,9 +5,14 @@ All routes are served under `/api/v1`; the contract is exposed on
 """
 from __future__ import annotations
 
+from pathlib import Path
+
+from dotenv import load_dotenv
 from fastapi import FastAPI
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
+
+load_dotenv(Path(__file__).resolve().parents[1] / ".env")
 
 from .errors import ApiError, api_error_handler, validation_error_handler
 from .routers import assistant, cascade, dashboard, parts, proposals, transverse
@@ -24,7 +29,7 @@ API_PREFIX = "/api/v1"
 
 app = FastAPI(
     title="STOCK-IA API",
-    version="1.1.0",
+    version="1.2.0",
     summary="API du démonstrateur STOCK-IA (hackathon, garages auto/moto du ministère de l'Intérieur).",
     description=DESCRIPTION,
     docs_url="/docs",

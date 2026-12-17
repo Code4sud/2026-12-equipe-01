@@ -5,6 +5,7 @@ node_modules/
 dist/
 __pycache__/
 .venv/
+.venv-ia/
 .DS_Store
 
 # Jay (empreinte locale)
