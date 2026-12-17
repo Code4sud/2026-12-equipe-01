@@ -1,0 +1,34 @@
+# Image d'initialisation de la base STOCK-IA.
+#
+# Rôle : porter les scripts Python du dépôt dans un conteneur, pour que
+# `docker compose up` audite les CSV et peuple PostgreSQL sans rien installer
+# sur la machine. Les scripts ne sont PAS copiés dans l'image : ils sont montés
+# en lecture seule depuis le dépôt, donc une modification de script est prise en
+# compte sans rebuild.
+#
+# Construite par le service `init` de docker-compose.yml :
+#     docker compose build init
+#     docker compose run --rm init --help
+
+FROM python:3.12-slim
+
+# psycopg2 permet de rejouer les blocs COPY ... FROM stdin (copy_expert), ce que
+# psql ne fait pas depuis un fichier de cette manière.
+RUN pip install --no-cache-dir --upgrade pip \
+ && pip install --no-cache-dir "psycopg2-binary==2.9.10"
+
+# Les scripts attendent un environnement UTF-8 : les CSV portent des désignations
+# accentuées et les CHECK de la base comparent 'Entrée' / 'Sortie'.
+ENV PYTHONUNBUFFERED=1 \
+    PYTHONUTF8=1 \
+    LANG=C.UTF-8 \
+    LC_ALL=C.UTF-8 \
+    PYTHONPATH=/scripts/python
+
+WORKDIR /scripts/python
+
+# Les CSV viennent du volume /data, monté par le service.
+VOLUME ["/data"]
+
+ENTRYPOINT ["python", "initialiser_base.py"]
+CMD []
