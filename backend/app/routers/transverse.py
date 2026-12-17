@@ -17,7 +17,7 @@ from ..config import (
 )
 from ..deps import CurrentUser, ERR_401, ERR_403, ERR_404, error_responses, get_current_user
 from ..errors import ApiError
-from ..persistence import csv_store as store
+from ..persistence import db_store as store
 from ..persistence.health import check_database
 from ..schemas.models import (
     ComponentState,
@@ -168,6 +168,27 @@ def get_rules(user: CurrentUser) -> RulesConfig:
             FormulaRule(
                 name="supplier_score",
                 expression="60 % prix total HT + 30 % délai + 10 % disponibilité immédiate",
+            ),
+            FormulaRule(
+                name="forecast_demand",
+                expression="sum(SORTIE.quantite) par mois calendaire, movements only",
+            ),
+            FormulaRule(
+                name="forecast_mu",
+                expression=(
+                    "mean(des 24 mois clos précédant data_date, "
+                    "mouvements écrêtés au p95)"
+                ),
+            ),
+            FormulaRule(
+                name="forecast_value",
+                expression="forecast_mu * horizon_months",
+            ),
+            FormulaRule(
+                name="forecast_interval",
+                expression=(
+                    "forecast_value ± z_h * max(MAD, 0.5) * sqrt(horizon_months)"
+                ),
             ),
         ],
     )

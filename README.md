@@ -4,7 +4,7 @@ Projet de l'équipe 01, réalisé pendant le hackathon (L'Épopée, Marseille, 1
 
 ## Le projet
 
-Stockop aide les responsables de magasins à rechercher une pièce dans leur stock, puis dans les autres magasins, avant de comparer les fournisseurs. L'interface (dossier `frontend/`) consomme l'API FastAPI (dossier `backend/`) : toutes les données affichées viennent des CSV du hackathon via le moteur de calcul, et chaque proposition est enregistrée puis validée par une personne.
+Stockop aide les responsables de magasins à rechercher une pièce dans leur stock, puis dans les autres magasins, avant de comparer les fournisseurs. L'interface (dossier `frontend/`) consomme l'API FastAPI (dossier `backend/`) : toutes les données affichées viennent de la base PostgreSQL (peuplée depuis les CSV du hackathon par le conteneur `init`) via le moteur de calcul, et chaque proposition est enregistrée puis validée par une personne.
 
 ## Lancer le projet
 

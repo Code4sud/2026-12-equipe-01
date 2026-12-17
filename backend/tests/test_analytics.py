@@ -77,7 +77,8 @@ def test_forecasts_cover_requested_horizons():
     assert sum(1 for p in forecast["series"] if p["forecasted"] is not None) == 3
 
     bad = client.get("/api/v1/forecasts?horizon=2", headers=_headers())
-    assert bad.status_code == 400
+    assert bad.status_code == 422
+    assert bad.json()["code"] == "invalid_horizon"
 
 
 def test_part_stocks_suppliers_and_movements():

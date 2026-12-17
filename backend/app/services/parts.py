@@ -1,15 +1,15 @@
 """Part lookup: search, part sheet, equivalence group.
 
-Everything is read from the CSV referentials through `csv_store`; no value is
-inferred from a label comparison. Descriptions come from `stocks_magasins.csv`
-(the only file that carries them); a part absent from it borrows its group
+Everything is read from PostgreSQL through `db_store`; no value is
+inferred from a label comparison. Descriptions come from the stock table
+(the only table that carries them); a part absent from it borrows its group
 designation and says so explicitly.
 """
 from __future__ import annotations
 
 from ..config import RULES_VERSION
 from ..errors import ApiError
-from ..persistence import csv_store as store
+from ..persistence import db_store as store
 from ..schemas.models import (
     Category,
     Equivalents,

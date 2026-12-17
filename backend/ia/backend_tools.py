@@ -335,7 +335,10 @@ def _invoke(route: str, parameters: dict[str, Any], user: User) -> Any:
 def call_backend(question: str, user: User) -> dict[str, Any]:
     parameters = _extract_parameters(question)
     route = _select_route(question, parameters)
-    meta = _serialize(parts_service.meta())
+    try:
+        meta = _serialize(parts_service.meta())
+    except ApiError as exc:
+        meta = {"data_date": None, "sources": [], "rules_version": None, "error": exc.code}
     if route is None:
         return {
             "route": None,
@@ -356,8 +359,8 @@ def call_backend(question: str, user: User) -> dict[str, Any]:
                 "error": {
                     "code": "data_not_loaded",
                     "message": (
-                        "Aucun fichier de données n'est chargé côté backend : "
-                        "vérifiez DATA_DIR et la présence des CSV."
+                        "Aucune donnée n'est chargée côté backend : "
+                        "vérifiez DATABASE_URL et l'état de la base PostgreSQL."
                     ),
                     "details": {"sources": []},
                 },

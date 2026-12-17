@@ -155,7 +155,7 @@ def test_minimum_order_quantity_raises_the_ordered_quantity():
 
 def test_level3_no_offers_gives_none_recommendation():
     """A part with no catalog offer: level 3 empty, recommendation `none`."""
-    from app.persistence import csv_store as store
+    from app.persistence import db_store as store
 
     catalog_parts = set(store.catalog_by_part())
     orphan = next(

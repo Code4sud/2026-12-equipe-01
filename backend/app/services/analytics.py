@@ -1,6 +1,13 @@
-"""Dashboard analytics: stock-out alerts, dormant stock, forecasts, KPIs.
+"""Dashboard analytics: stock-out alerts, dormant stock, KPIs.
 
-Deterministic, read from the CSV files through `csv_store`; no language model is
+This module owns the ALERT side of the dashboard: is the available stock enough
+to cover the replenishment lead time. It does NOT produce consumption forecasts:
+that is `services/forecasts.py`, a separate engine on separate routes
+(`/forecasts`, `/parts/{id}/forecast`). The two must never be presented as one
+feature: an alert reads `stocks_magasins.csv` and a 180-day average, a forecast
+reads outbound movements only over 24 closed months and knows nothing of stock.
+
+Deterministic, read from PostgreSQL through `db_store`; no language model is
 involved. Same inputs and same `rules_version` give the same output. The
 formulas mirror `GET /config/rules`:
 
@@ -21,7 +28,7 @@ from functools import lru_cache
 
 from ..config import CONSUMPTION_WINDOW_DAYS, RULES_VERSION, SECURITY_COEFFICIENT
 from ..errors import ApiError
-from ..persistence import csv_store as store
+from ..persistence import db_store as store
 from ..schemas.models import (
     Alert,
     AlertCounters,
@@ -36,10 +43,6 @@ from ..schemas.models import (
     DormantCounters,
     DormantItem,
     DormantList,
-    Forecast,
-    ForecastList,
-    ForecastPoint,
-    ForecastScope,
     Meta,
     MonthlyMovements,
     MovementItem,
@@ -49,7 +52,6 @@ from ..schemas.models import (
     PartSuppliers,
     RecentTrend,
     Redistribution,
-    Reliability,
     StoreStock,
     SuggestedAction,
 )
@@ -57,8 +59,6 @@ from ..schemas.models import (
 TREND_WINDOW_DAYS = 90
 ACTIVITY_WINDOW_DAYS = 365
 TREND_TOLERANCE = 0.2
-FORECAST_HISTORY_MONTHS = 12
-HORIZONS = (1, 3, 6)
 _CRITICALITY_ORDER = {Criticality.CRITICAL: 0, Criticality.HIGH: 1, Criticality.MODERATE: 2}
 
 
@@ -86,19 +86,6 @@ def _require_part(part_id: str) -> None:
         raise ApiError(404, "part_not_found", "Pièce inconnue.", {"part_id": part_id})
 
 
-def _check_horizon(horizon: int | None) -> tuple[int, ...]:
-    if horizon is None:
-        return HORIZONS
-    if horizon not in HORIZONS:
-        raise ApiError(
-            400,
-            "invalid_horizon",
-            "L'horizon doit valoir 1, 3 ou 6 mois.",
-            {"horizon": horizon},
-        )
-    return (horizon,)
-
-
 def _months_between(start: date, end: date) -> int:
     months = (end.year - start.year) * 12 + end.month - start.month
     if end.day < start.day:
@@ -108,11 +95,6 @@ def _months_between(start: date, end: date) -> int:
 
 def _month_key(day: date) -> str:
     return f"{day.year:04d}-{day.month:02d}"
-
-
-def _shift_month(year: int, month: int, delta: int) -> tuple[int, int]:
-    index = year * 12 + (month - 1) + delta
-    return index // 12, index % 12 + 1
 
 
 # ---------- Precomputed indexes (one pass over the CSV rows) ----------
@@ -192,7 +174,7 @@ def _build_index(_key: tuple[str, int, int, int]) -> _Index:
 def _index() -> _Index:
     return _build_index(
         (
-            str(store.data_dir()),
+            store.data_date().isoformat(),
             id(store.load_stocks()),
             id(store.load_movements()),
             id(store.load_catalog()),
@@ -479,99 +461,6 @@ def list_dormant(
         items=window,
         pagination=pagination,
     )
-
-
-# ---------- Forecasts ----------
-def _forecast(
-    scope: ForecastScope,
-    part_ids: set[str] | None,
-    horizons: tuple[int, ...],
-) -> list[Forecast]:
-    idx = _index()
-    monthly: dict[str, float] = {}
-    first: date | None = None
-    for (mv_store, mv_part), rows in idx.outbound.items():
-        if scope.store_id is not None and mv_store != scope.store_id:
-            continue
-        if part_ids is not None and mv_part not in part_ids:
-            continue
-        if part_ids is None and scope.category is not None:
-            if idx.categories.get(mv_part) is not scope.category:
-                continue
-        for mv in rows:
-            if mv.movement_date is None or mv.movement_date > idx.reference:
-                continue
-            key = _month_key(mv.movement_date)
-            monthly[key] = monthly.get(key, 0.0) + mv.quantity
-            if first is None or mv.movement_date < first:
-                first = mv.movement_date
-
-    ref_year, ref_month = idx.reference.year, idx.reference.month
-    history_keys = []
-    for delta in range(-FORECAST_HISTORY_MONTHS, 0):
-        year, month = _shift_month(ref_year, ref_month, delta)
-        history_keys.append(f"{year:04d}-{month:02d}")
-    values = [monthly.get(key, 0.0) for key in history_keys]
-    mean = sum(values) / len(values)
-    std = math.sqrt(sum((v - mean) ** 2 for v in values) / len(values))
-    non_zero = sum(1 for v in values if v > 0)
-    depth = _months_between(first, idx.reference) if first else 0
-    if non_zero >= 9 and depth >= 24:
-        reliability = Reliability.HIGH
-    elif non_zero >= 4:
-        reliability = Reliability.MEDIUM
-    else:
-        reliability = Reliability.LOW
-    reason = (
-        f"{non_zero} mois non nuls sur les {FORECAST_HISTORY_MONTHS} derniers mois complets, "
-        f"{depth} mois d'historique. HIGH si >= 9 mois non nuls et >= 24 mois d'historique, "
-        "MEDIUM si >= 4 mois non nuls, LOW sinon."
-    )
-    history = [ForecastPoint(period=key, actual=value) for key, value in zip(history_keys, values)]
-
-    forecasts = []
-    for horizon in horizons:
-        future = []
-        for delta in range(horizon):
-            year, month = _shift_month(ref_year, ref_month, delta)
-            future.append(
-                ForecastPoint(
-                    period=f"{year:04d}-{month:02d}",
-                    forecasted=_r(mean, 2),
-                    low=_r(max(0.0, mean - std), 2),
-                    high=_r(mean + std, 2),
-                )
-            )
-        forecasts.append(
-            Forecast(
-                scope=scope,
-                horizon_months=horizon,
-                forecasted_quantity=_r(mean * horizon, 2),
-                reliability=reliability,
-                reliability_reason=reason,
-                method=(
-                    f"moyenne mobile des sorties mensuelles sur {FORECAST_HISTORY_MONTHS} mois "
-                    "complets, intervalle = moyenne ± 1 écart-type"
-                ),
-                series=history + future,
-            )
-        )
-    return forecasts
-
-
-def list_forecasts(
-    store_id: str | None, category: Category | None, horizon: int | None
-) -> ForecastList:
-    horizons = _check_horizon(horizon)
-    scope = ForecastScope(store_id=store_id, category=category)
-    return ForecastList(meta=meta(), items=_forecast(scope, None, horizons))
-
-
-def part_forecast(part_id: str, store_id: str | None, horizon: int | None) -> ForecastList:
-    _require_part(part_id)
-    horizons = _check_horizon(horizon)
-    scope = ForecastScope(store_id=store_id, part_id=part_id)
-    return ForecastList(meta=meta(), items=_forecast(scope, {part_id}, horizons))
 
 
 # ---------- Dashboard summary ----------

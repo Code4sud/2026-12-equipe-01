@@ -27,6 +27,7 @@ from ..schemas.models import (
     PartSuppliers,
 )
 from ..services import analytics
+from ..services import forecasts as forecast_service
 from ..services import parts as parts_service
 
 router = APIRouter(tags=["Page 2 · Part lookup"])
@@ -105,7 +106,7 @@ def get_part_forecast(
     horizon: Annotated[int | None, Query(description="Horizon en mois (1, 3 ou 6).")] = None,
 ) -> ForecastList:
     scope = resolve_store_scope(user, store_id)
-    return analytics.part_forecast(part_id, scope, horizon)
+    return forecast_service.part_forecast(part_id, scope, horizon)
 
 
 @router.get(

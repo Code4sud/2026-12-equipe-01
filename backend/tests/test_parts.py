@@ -68,6 +68,21 @@ def test_transverse_routes_require_a_token():
     assert client.get("/api/v1/meta/freshness").status_code == 401
 
 
+def test_routes_answer_503_when_database_is_down(monkeypatch):
+    """No silent CSV fallback: an unreachable database surfaces as a 503."""
+    from app.persistence import db_store
+
+    monkeypatch.setenv("DATABASE_URL", "postgresql://stockia:stockia@127.0.0.1:1/stockia")
+    db_store.clear_cache()
+    try:
+        r = client.get("/api/v1/stores", headers=_headers(CENTRAL))
+        assert r.status_code == 503
+        assert r.json()["code"] == "database_unavailable"
+    finally:
+        monkeypatch.undo()
+        db_store.clear_cache()
+
+
 # ---------- Parts ----------
 def test_search_by_text_returns_paginated_results():
     r = client.get("/api/v1/parts/search?q=plaquette&page_size=3", headers=_headers(CENTRAL))

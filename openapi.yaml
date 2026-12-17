@@ -13,8 +13,8 @@ info:
     - **Une personne décide.** Aucune route n'exécute un achat ou un transfert. Le périmètre s'arrête à la
       **proposition** : l'utilisateur la valide ou la rejette, et la décision est horodatée et tracée.
       La réponse du magasin cédant et la suite logistique sont hors cadre.
-    - **Aucune invention.** Tout chiffre renvoyé est calculé par le moteur déterministe sur les CSV
-      consolidés, jamais par le modèle de langage.
+    - **Aucune invention.** Tout chiffre renvoyé est calculé par le moteur déterministe sur la base
+      PostgreSQL (peuplée depuis les CSV consolidés), jamais par le modèle de langage.
     - **Transparence.** Toute réponse calculée contient un bloc `meta` (date des données, sources,
       version des règles) et, pour les recommendations, le détail du calcul.
     - **IA maîtrisée.** L'assistant n'utilise que la plateforme et le SDK Oreus ; il est en lecture seule.
@@ -29,9 +29,9 @@ info:
 
     ## Conventions
     - Base : `/api/v1`, JSON UTF-8. Naming en anglais partout (chemins, champs, schémas, `operationId`), documentation en français.
-    - Les en-têtes des CSV sources restent en français (`id_magasin`, `pmp_euro`, `quantite_min_commande`) :
+    - Les noms des colonnes sources restent en français (`id_magasin`, `pmp_euro`, `quantite_min_commande`) :
       la couche persistance les mappe vers les champs anglais du contrat (`store_id`,
-      `weighted_avg_cost_eur`, `min_order_quantity`). Le client ne voit jamais un en-tête CSV.
+      `weighted_avg_cost_eur`, `min_order_quantity`). Le client ne voit jamais un nom de colonne source.
     - Pagination : `page` (à partir de 1) et `page_size` (50 par défaut, 200 maximum).
     - Priorités (extension `x-priority`) : P0 socle et cascade, P1 ruptures et dormants, P2 assistant,
       P3 prévisions, Optionnel.
@@ -208,6 +208,10 @@ paths:
         Références dont la couverture (jours) est inférieure au délai de réapprovisionnement
         fournisseur, compte tenu de la consommation récente (scénario 3 du jury).
         Résultats précalculés par le traitement d'import, triés par criticité décroissante.
+        Une alerte est un CONSTAT sur le stock disponible (`stocks_magasins.csv`), calculé sur
+        `avg_daily_consumption` à 180 jours. Elle ne consomme aucune prévision : `/forecasts`
+        projette des volumes de consommation sur 1, 3 et 6 mois, sans lire le stock. Les deux
+        routes sont disjointes et ne s'appellent jamais l'une l'autre.
       x-priority: P1
       x-roles: [store_manager, central_manager]
       parameters:
@@ -284,9 +288,17 @@ paths:
       operationId: listForecasts
       summary: Prévisions agrégées à 1, 3 et 6 mois
       description: |
-        Prévisions de consommation par magasin ou consolidées. Chacune porte un indice de fiabilité
-        (ÉLEVÉ, MEDIUM, LOW) fondé sur la profondeur d'historique ; aucune n'est présentée comme une certitude.
-        Sans `horizon`, les trois horizons sont renvoyés.
+        Prévisions de CONSOMMATION (sorties) par magasin ou consolidées, en unités. Ce n'est pas une
+        alerte de rupture : la route ne lit jamais `stocks_magasins.csv` pour les quantités et ne
+        dit rien d'une couverture de stock. Voir `/alerts` pour la rupture, qui elle ne consomme
+        aucune prévision. Chacune porte un indice de fiabilité
+        (HIGH, MEDIUM, LOW) fondé sur la profondeur d'historique, la densité des mois non nuls et
+        le nombre d'événements de sortie ; l'intervalle `low`/`high` est une fourchette centrale à 80 %,
+        jamais des bornes garanties.
+        Sans `horizon`, les trois horizons sont renvoyés. Sans `store_id`, la vue est consolidée
+        (rôle `central_manager`).
+        Le filtre `category` joint `stocks_magasins.csv` seul : les sorties sans ligne de stock n'ont
+        pas de catégorie résoluble et sont donc exclues quand le filtre est actif.
       x-priority: P3
       x-roles: [store_manager, central_manager]
       parameters:
@@ -970,7 +982,11 @@ components:
     Reliability:
       type: string
       enum: [HIGH, MEDIUM, LOW]
-      description: Indice de fiabilité d'une prévision, fondé sur la profondeur d'historique.
+      description: |
+        Indice de fiabilité d'une prévision. HIGH si profondeur ≥ 24 mois, mois non nuls ≥ 6 et
+        événements ≥ 8 ; MEDIUM si profondeur ≥ 12 mois et (mois non nuls ≥ 2 ou événements ≥ 3) ;
+        LOW sinon. L'indice est ensuite déclassé en LOW quand le nombre de mois non nuls est
+        inférieur à l'horizon en mois : la densité de l'historique est le critère opérant.
     ManufacturerType:
       type: string
       enum: [OEM, AFTERMARKET]
@@ -1233,8 +1249,11 @@ components:
         reliability: { $ref: "#/components/schemas/Reliability" }
         reliability_reason:
           type: string
-          description: Règle explicite ayant produit l'indice (profondeur d'historique, périodes non nulles).
-        method: { type: string, description: "Méthode statistique retenue (ex. lissage exponentiel, Croston)." }
+          description: |
+            Règle explicite ayant produit l'indice, en chiffres : profondeur, mois non nuls sur 24,
+            nombre d'événements, déclassement éventuel lié à l'horizon, mouvements écrêtés au p95
+            et, si un filtre `category` est actif, part de demande exclue faute de catégorie résoluble.
+        method: { type: string, description: "Règle appliquée, pour traçabilité : moyenne_mobile_24_mois_ecretee." }
         series:
           type: array
           items: { $ref: "#/components/schemas/ForecastPoint" }
