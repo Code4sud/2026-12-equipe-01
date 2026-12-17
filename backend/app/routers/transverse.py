@@ -169,6 +169,27 @@ def get_rules(user: CurrentUser) -> RulesConfig:
                 name="supplier_score",
                 expression="60 % prix total HT + 30 % délai + 10 % disponibilité immédiate",
             ),
+            FormulaRule(
+                name="forecast_demand",
+                expression="sum(SORTIE.quantite) par mois calendaire, movements only",
+            ),
+            FormulaRule(
+                name="forecast_mu",
+                expression=(
+                    "mean(des 24 mois clos précédant data_date, "
+                    "mouvements écrêtés au p95)"
+                ),
+            ),
+            FormulaRule(
+                name="forecast_value",
+                expression="forecast_mu * horizon_months",
+            ),
+            FormulaRule(
+                name="forecast_interval",
+                expression=(
+                    "forecast_value ± z_h * max(MAD, 0.5) * sqrt(horizon_months)"
+                ),
+            ),
         ],
     )
 
