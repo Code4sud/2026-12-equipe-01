@@ -24,6 +24,7 @@ from ..schemas.models import (
     PartDetail,
     PartSearchResponse,
 )
+from ..services import parts as parts_service
 
 router = APIRouter(tags=["Page 2 · Part lookup"])
 
@@ -50,8 +51,16 @@ def search_parts(
     store_id: StoreIdQuery = None,
     pagination: Pagination = None,
 ) -> PartSearchResponse:
-    resolve_store_scope(user, store_id)
-    raise not_implemented("searchParts")
+    scope = resolve_store_scope(user, store_id)
+    return parts_service.search(
+        text=text,
+        category=category,
+        vehicle_id=vehicle_id,
+        manufacturer=manufacturer,
+        store_id=scope,
+        page=pagination.page,
+        page_size=pagination.page_size,
+    )
 
 
 @router.get(
@@ -64,8 +73,8 @@ def search_parts(
 def get_part(
     user: CurrentUser, part_id: PartIdPath, store_id: StoreIdQuery = None
 ) -> PartDetail:
-    resolve_store_scope(user, store_id)
-    raise not_implemented("getPart")
+    scope = resolve_store_scope(user, store_id)
+    return parts_service.get_part(part_id, scope)
 
 
 @router.get(
@@ -76,7 +85,7 @@ def get_part(
     responses=error_responses(ERR_401, ERR_404),
 )
 def get_part_equivalents(user: CurrentUser, part_id: PartIdPath) -> Equivalents:
-    raise not_implemented("getPartEquivalents")
+    return parts_service.equivalents(part_id)
 
 
 @router.get(
