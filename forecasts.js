@@ -1,0 +1,50 @@
+// Historique synthétique de sorties mensuelles ; jamais des données métier réelles.
+const forecastHistory = {
+  'MAG_01/MOTO-001':Array.from({length:24},(_,i)=>[3,5,4][i%3]),
+  'MAG_02/MOTO-001':Array.from({length:12},(_,i)=>[5,3,4][i%3]),
+  'MAG_03/MOTO-001':Array(12).fill(0),
+  'MAG_01/AUTO-018':Array(12).fill(0),
+  'MAG_02/AUTO-018':[5,7,6,6],
+  'MAG_03/AUTO-018':Array(24).fill(0)
+};
+function forecastConfidence(depth,horizon){
+  if(depth<6||horizon===6&&depth<12)return 'Faible';
+  if(depth>=12&&horizon<=3||depth>=24)return 'Élevée';
+  return 'Moyenne';
+}
+function forecastRows(profile,store='all',category='all',horizon=3){
+  return inventoryScope(profile,store,category).map(row=>{
+    const history=forecastHistory[`${row.store}/${row.ref}`];
+    if(!history)return {...row,known:false};
+    const sample=history.slice(-6),average=sample.reduce((n,x)=>n+x,0)/sample.length;
+    const need=Math.ceil(average*horizon);
+    return {...row,known:true,history,depth:history.length,average,need,shortfall:Math.max(0,need+row.safety-row.available),confidence:forecastConfidence(history.length,horizon)};
+  });
+}
+function forecastTotals(rows){return {need:rows.filter(r=>r.known).reduce((n,r)=>n+r.need,0),shortfall:rows.filter(r=>r.known).reduce((n,r)=>n+r.shortfall,0),known:rows.filter(r=>r.known).length,missing:rows.filter(r=>!r.known).length};}
+function forecastChart(rows){
+  const known=rows.filter(r=>r.known),points=Array.from({length:7},(_,h)=>known.reduce((n,r)=>n+Math.ceil(r.average*h),0));
+  const max=Math.max(5,Math.ceil(points[6]*1.3/5)*5),x=h=>48+h*89,y=n=>215-n/max*180;
+  const path=points.map((n,h)=>`${h?'L':'M'}${x(h)},${y(n)}`).join(' ');
+  const band=points.map((n,h)=>`${x(h)},${y(n*1.25)}`).concat(points.map((n,h)=>`${x(h)},${y(n*.75)}`).reverse()).join(' ');
+  return `<svg class="forecast-chart" viewBox="0 0 620 260" role="img" aria-label="Besoins cumulés estimés : ${points.map((n,h)=>h+' mois : '+n+' pièces').join(', ')}. Bande illustrative de plus ou moins 25 pour cent, non statistique."><title>Besoins cumulés estimés sur six mois</title>${Array.from({length:5},(_,i)=>{const n=max*i/4;return `<line x1="48" x2="582" y1="${y(n)}" y2="${y(n)}" stroke="#e3e8e4"/><text x="38" y="${y(n)+4}" text-anchor="end">${Math.round(n)}</text>`}).join('')}<polygon points="${band}" fill="#e3eee8"/><path d="${path}" fill="none" stroke="#258a73" stroke-width="3" stroke-linecap="round"/>${points.map((n,h)=>`<circle cx="${x(h)}" cy="${y(n)}" r="4" fill="#fff" stroke="#258a73" stroke-width="2"/><text x="${x(h)}" y="242" text-anchor="middle">${h===0?'Aujourd’hui':'M+'+h}</text>${[1,3,6].includes(h)?`<text class="chart-value" x="${x(h)}" y="${y(n)-12}" text-anchor="middle">${n}</text>`:''}`).join('')}</svg>`;
+}
+function renderForecasts(){
+  const manager=activeProfile.role==='responsable',root=$('#other-page');
+  root.innerHTML=`<div class="dashboard-toolbar"><div><span class="eyebrow">Planification des besoins</span><p>Projection indicative au 17 décembre 2026 · Historique synthétique</p></div><div class="dashboard-filters">${manager?'':`<label>Magasin<select id="forecast-store"><option value="all">Tout le réseau</option>${['MAG_01','MAG_02','MAG_03'].map(id=>`<option>${id}</option>`).join('')}</select></label>`}<label>Famille<select id="forecast-category"><option value="all">Auto & Moto</option><option value="AUTO">Automobile</option><option value="MOTO">Moto</option></select></label></div></div><div class="forecast-horizons" role="group" aria-label="Horizon de prévision">${[1,3,6].map(h=>`<button type="button" data-horizon="${h}" aria-pressed="${h===3}" class="${h===3?'active':''}">${h} mois <span>${{1:'Court terme',3:'Planification',6:'Anticipation'}[h]}</span></button>`).join('')}</div><div id="forecast-content" aria-live="polite"></div>`;
+  let horizon=3;
+  function update(){
+    const rows=forecastRows(activeProfile,$('#forecast-store')?.value||'all',$('#forecast-category').value,horizon),known=rows.filter(r=>r.known),totals=forecastTotals(rows);
+    const rank={'Faible':0,'Moyenne':1,'Élevée':2};
+    const confidence=known.length?known.reduce((worst,r)=>rank[r.confidence]<rank[worst]?r.confidence:worst,'Élevée'):'Indisponible';
+    const confidenceClass=confidence==='Élevée'?'healthy':confidence==='Moyenne'?'elevated':'critical';
+    $('#forecast-content').innerHTML=`<div class="kpi-grid"><article class="kpi-card"><span>Besoins à ${horizon} mois</span><strong>${totals.need}</strong><small>Pièces · consommation cumulée estimée</small></article><article class="kpi-card"><span>À couvrir avant mutualisation</span><strong>${totals.shortfall}</strong><small>Pièces manquantes, sécurité comprise</small></article><article class="kpi-card"><span>Fiabilité du périmètre</span><strong class="confidence-word">${confidence}</strong><small>Indice le plus prudent des lignes estimées</small></article><article class="kpi-card kpi-alert"><span>Historique indisponible</span><strong>${totals.missing}</strong><small>Lignes exclues des estimations</small></article></div>
+    <div class="dashboard-columns"><section class="dashboard-panel"><div class="panel-title"><div><h2>Besoins cumulés sur 6 mois</h2><p>Consommation cumulée estimée · en pièces · de M+1 à M+6</p></div><span class="tag">Projection</span></div>${known.length?forecastChart(rows):'<div class="dashboard-empty"><h3>Historique insuffisant</h3><p>Aucune ligne ne permet d’estimer la consommation.</p></div>'}<div class="forecast-legend"><span><i></i> Besoin cumulé</span><span><i class="band"></i> Scénario ± 25 %</span></div><p class="forecast-chart-note">La bande illustre une sensibilité de ± 25 %. Elle ne représente pas un intervalle de confiance statistique.</p></section>
+    <aside class="dashboard-panel"><div class="panel-title"><div><h2>Répartition à ${horizon} mois</h2><p>Besoins estimés par famille</p></div></div><div class="forecast-families">${['AUTO','MOTO'].map(cat=>{const n=known.filter(r=>r.category===cat).reduce((sum,r)=>sum+r.need,0);return `<div><div><strong>${cat==='AUTO'?'Automobile':'Moto'}</strong><span>${n} pièces</span></div><div class="health-bar"><span style="width:${totals.need?n/totals.need*100:0}%"></span></div></div>`}).join('')}</div><div class="dashboard-tip"><span><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="5" rx="1"/><rect x="2" y="16" width="6" height="5" rx="1"/><rect x="16" y="16" width="6" height="5" rx="1"/><path d="M12 8v4M5 16v-4h14v4"/></svg></span><strong>Limites de la prévision</strong><p>L’indice dépend de la profondeur d’historique et de l’horizon choisi. Il ne mesure pas une précision validée sur des données réelles.</p><span class="stock-state ${confidenceClass}">Fiabilité ${confidence.toLowerCase()}</span></div></aside></div>
+    <section class="dashboard-panel dashboard-stock"><div class="panel-title"><div><h2>Prévisions par pièce et magasin</h2><p>Horizon ${horizon} mois · ${manager?activeProfile.store:'périmètre sélectionné'}</p></div><span class="tag">${totals.known} / ${rows.length} lignes estimées</span></div><div class="table-scroll"><table class="inventory-table"><thead><tr><th>Pièce / référence</th><th>Magasin</th><th>Moyenne / mois</th><th>Besoin cumulé</th><th>Disponible</th><th>À couvrir¹</th><th>Fiabilité</th><th>Action</th></tr></thead><tbody>${rows.map(r=>`<tr><td><strong>${r.label}</strong><small>${r.ref} · ${r.category}</small></td><td>${r.store}</td><td>${r.known?r.average.toLocaleString('fr-FR',{maximumFractionDigits:1}):'—'}</td><td>${r.known?r.need:'—'}</td><td>${r.available}</td><td>${r.known?r.shortfall:'—'}</td><td>${r.known?`<span class="stock-state ${r.confidence==='Élevée'?'healthy':r.confidence==='Moyenne'?'elevated':'critical'}">${r.confidence}</span><small>${r.depth} mois d’historique</small>`:'<span class="stock-state">Non estimée</span><small>Historique absent</small>'}</td><td><button class="table-action" data-open-search="${r.scenario}" data-store="${r.store}">Rechercher ↗</button></td></tr>`).join('')}</tbody></table></div><p class="forecast-chart-note">¹ Besoin à couvrir = max(0, besoin estimé + sécurité − disponible), calculé par pièce et magasin. Ce n’est pas une quantité de commande validée.</p></section>
+    <details class="dashboard-sources"><summary>Sources, méthode et calculs de fiabilité</summary><p>Jeu fictif au 17/12/2026. Stocks : dashboard.js ; séries mensuelles synthétiques : forecasts.js, cohérentes avec les moyennes actives des dormants. Moyenne mensuelle = somme des 6 derniers mois disponibles / nombre de mois disponibles (4 pour le filtre de MAG_02). Besoin cumulé = arrondi supérieur(moyenne × horizon). Les mois sans sortie sont comptés à zéro ; un historique absent reste inconnu et n’est pas transformé en zéro. Aucune saisonnalité ni tendance modélisée.</p><p>Fiabilité faible si moins de 6 mois d’historique, ou horizon 6 mois avec moins de 12 mois d’historique. Sinon élevée avec au moins 12 mois à horizon 1 ou 3 mois, ou au moins 24 mois à tout horizon ; moyenne dans les autres cas. La fiabilité globale retient le niveau le plus faible des lignes estimées ; les lignes sans historique sont comptées séparément. Cet indice heuristique n’a pas été validé par rétrospective.</p><p>Exemples sur ce périmètre : ${known.map(r=>`${r.store}/${r.ref} : moyenne ${r.average.toLocaleString('fr-FR')}, besoin = ⌈${r.average.toLocaleString('fr-FR')} × ${horizon}⌉ = ${r.need}, à couvrir = max(0, ${r.need} + ${r.safety} − ${r.available}) = ${r.shortfall}`).join(' ; ')||'aucune ligne estimable'}. Aucun achat ou transfert automatique.</p></details>`;
+    bindInventoryActions($('#forecast-content'));
+  }
+  root.querySelectorAll('[data-horizon]').forEach(button=>button.addEventListener('click',()=>{horizon=Number(button.dataset.horizon);root.querySelectorAll('[data-horizon]').forEach(b=>{b.classList.toggle('active',b===button);b.setAttribute('aria-pressed',String(b===button));});update();}));
+  ['#forecast-store','#forecast-category'].forEach(id=>$(id)?.addEventListener('change',update));update();
+}

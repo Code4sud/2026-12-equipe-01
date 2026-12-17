@@ -1,12 +1,42 @@
 <!DOCTYPE html>
 <html lang="fr">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Équipe 01 — Hackathon IA Code4Sud × Oreus</title>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#063d40"><title>STOCK-IA — Recherche & approvisionnement</title>
+<link rel="stylesheet" href="styles.css?v=20261217-8"><link rel="stylesheet" href="theme.css?v=20261217-8"><script src="icons.js?v=20261217-8" defer></script><script src="dashboard.js?v=20261217-8" defer></script><script src="dormants.js?v=20261217-8" defer></script><script src="forecasts.js?v=20261217-8" defer></script><script src="assistant.js?v=20261217-8" defer></script><script src="app.js?v=20261217-8" defer></script>
 </head>
 <body>
-  <h1>Page de départ de l'équipe 01</h1>
-  <p>Remplacez cette page par votre projet. Elle est publiée automatiquement sur GitHub Pages.</p>
-</body>
-</html>
+<aside class="sidebar">
+<a class="brand" href="#dashboard"><span class="brand-icon">S<span>↗</span></span><span>STOCK<span class="brand-light">-IA</span><small>L’intelligence du stock partagé</small></span></a>
+<div class="workspace"><span class="workspace-icon"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="5" rx="1"/><rect x="2" y="16" width="6" height="5" rx="1"/><rect x="16" y="16" width="6" height="5" rx="1"/><path d="M12 8v4M5 16v-4h14v4"/></svg></span><div>Réseau SGAMI Sud<small>3 magasins pilotes</small></div><span class="online"></span></div>
+<div class="nav-label">Espace de travail</div>
+<nav aria-label="Navigation principale">
+<a href="#dashboard" data-page="dashboard"><span><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg></span>Tableau de bord</a>
+<a href="#recherche" class="active" data-page="recherche"><span><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6"/><path d="m15 15 5 5"/></svg></span>Recherche & cascade<span class="nav-arrow">↗</span></a>
+<a href="#stocks" data-page="stocks"><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 7 9-4 9 4-9 4-9-4Z"/><path d="M3 7v10l9 4 9-4V7M12 11v10M7.5 5l9 4"/></svg></span>Stocks du réseau</a>
+<a href="#alertes" data-page="alertes"><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 17h14l-2-3V9a5 5 0 0 0-10 0v5l-2 3ZM10 21h4"/></svg></span>Alertes & ruptures<span class="badge">2</span></a>
+<a href="#previsions" data-page="previsions"><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h17M4 20V4m3 10 5-5 4 3 5-7"/></svg></span>Prévisions des besoins</a>
+<a href="#dormants" data-page="dormants"><span><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>Stocks dormants</a>
+</nav>
+<div class="sidebar-note"><strong>Priorité au stock du réseau</strong><p>Mobilisez les stocks existants avant de commander.</p><span class="network-art">● ─── ◉ ─── ●</span></div>
+<div class="sidebar-bottom"><span class="avatar" id="profile-avatar">GC</span><div class="profile-details"><span class="profile-name" id="profile-name">Gestionnaire central</span><small id="profile-role">Vue réseau</small><label class="demo-role-label" for="demo-role">Vue de démonstration</label><select id="demo-role"><option value="central">Gestionnaire central</option><option value="MAG_01">Responsable · MAG_01</option><option value="MAG_02">Responsable · MAG_02</option><option value="MAG_03">Responsable · MAG_03</option></select></div></div>
+</aside>
+<div class="app">
+<header><div class="breadcrumb">Espace de travail <span>/</span> <b id="breadcrumb">Recherche & cascade</b></div><form class="header-search" id="header-search" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/></svg><label class="sr-only" for="header-query">Rechercher une pièce dans le réseau</label><input id="header-query" placeholder="Référence ou désignation" maxlength="120" required><button type="submit" aria-label="Lancer la recherche rapide">→</button></form><div class="header-right"><span class="demo-dot"></span> Environnement de démonstration <span class="header-divider"></span><span class="header-avatar" id="header-profile">GC</span></div></header>
+<main>
+<div class="page-heading"><div><div class="eyebrow">Approvisionnement</div><h1 id="page-title">Recherche de pièces</h1><p id="page-subtitle">Cherchez dans votre stock, mobilisez le réseau, puis comparez les fournisseurs.</p></div><span class="network-pill"><span class="online"></span> 3 magasins connectés</span></div>
+<div class="demo-banner"><span><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7h.01"/></svg></span><p><strong>Mode démo</strong> — Données fictives pour illustrer le parcours. Aucune commande ni expédition réelle.</p></div>
+<section id="dashboard-page" hidden></section>
+<section id="search-page">
+<form class="search-card" id="search-form"><div class="card-heading"><span class="section-icon"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6"/><path d="m15 15 5 5"/></svg></span><div><h2>Rechercher une pièce</h2><p>Stock local, transfert ou fournisseur</p></div><span class="step-label">Nouvelle demande</span></div>
+<div class="form-grid"><label>Magasin demandeur<select id="store"><option value="MAG_01">MAG_01</option><option value="MAG_02">MAG_02</option><option value="MAG_03">MAG_03</option></select></label><label>Pièce ou référence<div class="input-icon"><span><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6"/><path d="m15 15 5 5"/></svg></span><input id="query" required placeholder="Référence ou désignation" value="Plaquettes de frein avant moto"></div></label><label>Quantité<input id="quantity" type="number" min="1" max="999" step="1" value="4" required></label><button class="primary search-button" type="submit">Lancer la recherche <span>→</span></button></div>
+<div class="examples"><span>Essayer un scénario</span><button type="button" data-scenario="transfer" class="example active">Mutualisation moto</button><button type="button" data-scenario="supplier" class="example">Achat fournisseur auto</button><button type="button" data-scenario="local" class="example">Disponibilité locale</button></div></form>
+<div id="results" aria-live="polite"></div>
+</section>
+<section id="other-page" hidden></section>
+<footer><span><span class="online"></span> Démonstrateur STOCK-IA <span class="footer-dot">·</span> SGAMI Sud</span><span>L’IA recommande. Vous décidez.</span></footer>
+</main>
+</div>
+<dialog id="confirm-dialog"><form method="dialog"><span class="modal-icon"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg></span><h2>Valider cette proposition ?</h2><p id="confirm-description"></p><div class="modal-note">Cette validation est simulée. Elle ne déclenche aucune action auprès des magasins ou fournisseurs.</div><div class="modal-actions"><button value="cancel" class="secondary">Annuler</button><button value="confirm" class="primary">Confirmer la simulation</button></div></form></dialog>
+<dialog id="redistribution-dialog"><form method="dialog"><span class="modal-icon"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="5" rx="1"/><rect x="2" y="16" width="6" height="5" rx="1"/><rect x="16" y="16" width="6" height="5" rx="1"/><path d="M12 8v4M5 16v-4h14v4"/></svg></span><h2 id="redistribution-dialog-title">Valider cette redistribution ?</h2><p id="redistribution-description"></p><div class="modal-note">Simulation uniquement. Aucun ordre d’expédition n’est créé et les stocks restent inchangés. Les coûts et délais de transport devront être vérifiés avant une décision réelle.</div><div class="modal-actions"><button value="cancel" class="secondary">Annuler</button><button value="confirm" class="primary">Confirmer la simulation</button></div></form></dialog>
+</body></html>
