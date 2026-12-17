@@ -1,0 +1,173 @@
+/* Stockop — palette olive et ivoire, inspirée de la référence utilisateur. */
+:root {
+  --green:#3c4933;
+  --ink:#2a3026;
+  --muted:#6d7064;
+  --line:#e2ded3;
+  --bg:#f7f4ee;
+  --lime:#e9d8b8;
+  --text-primary:#2a3026;
+  --text-secondary:#4e5547;
+  --text-muted:#6d7064;
+  --surface:#fffdf9;
+  --raised:#f0ede5;
+  --accent:#465237;
+  --accent-soft:#eceee4;
+  --gold:#bd995c;
+  --gold-soft:#f5eddd;
+  --sidebar:#373f2e;
+  --positive:#426038;
+  --positive-soft:#edf1e6;
+  --warning:#805b20;
+  --warning-soft:#f7edd9;
+  --critical:#9b4536;
+  --critical-soft:#f8eae4;
+}
+body{background:var(--bg);color:var(--text-primary)}
+.sidebar{background:var(--sidebar);border-color:#303829;color:#f5f1e7;padding-top:28px}
+.brand{color:#f5f1e7;font:400 27px/1 Georgia,'Times New Roman',serif;gap:12px;padding:0 8px}
+.brand-light{font-weight:400}.brand small{font:400 11px/1.5 'DM Sans',sans-serif;color:#c5cabb;margin-top:8px}
+.brand-icon{border:1px solid #a68b55;border-radius:4px;background:transparent;color:#d4b77f;font:400 28px Georgia,serif;width:36px;height:40px}
+.workspace{border-color:#576048;background:#ffffff03;margin:28px 0;color:#e8e9df;border-radius:4px}
+.workspace-icon{color:#ccb582}.workspace small{color:#c5cabb}.workspace .online{background:#c9b17c}
+.nav-label{color:#b4bdab;font-size:11px}
+nav{gap:4px}nav a{height:44px;color:#e0e4d7;border-radius:4px;padding:10px 12px;font-size:13px;font-weight:400}
+nav a>span:first-child{color:#c8cfbb}
+nav a:hover{background:#454e39;color:#fffdf6}
+nav a.active{background:var(--gold);color:#242b1f;box-shadow:none;font-weight:500}
+nav a.active>span:first-child,nav a.active .nav-arrow,nav a.active .badge{color:#2c3324}
+nav a .nav-arrow,nav a .badge{color:#c5cabb}.badge{background:transparent}
+.sidebar-note{border-color:#59624b;background:#ffffff03;color:#e0e4d7;border-radius:4px}
+.sidebar-note strong{color:#f2ecdc}.sidebar-note p{color:#c5cabb}
+.sidebar-bottom{border-color:#59624b}.profile-name{color:#f4f0e5}.sidebar-bottom small,.demo-role-label{color:#c5cabb}
+.profile-details #demo-role{border:1px solid #697158;background:#444e37;color:#f8f4e9;border-radius:4px}
+.profile-details #demo-role option{background:#444e37;color:#fffdf6}
+.sidebar .avatar{background:#4b573d;border-color:#637050;color:#ecdfbe}
+.sidebar a:focus-visible,.sidebar select:focus-visible{outline-color:#e4c890}
+header{background:#fcfaf6;border-bottom-color:#ddd8cd}
+.header-search{border-radius:4px;background:#f0ede5;border-color:#ded9cc}
+.header-search input{color:var(--text-primary)}.header-search input:focus{box-shadow:none}
+.header-search:focus-within{border-color:#9c875b}
+.header-search>svg,.header-search button{color:var(--text-muted)}
+.header-avatar{border-radius:4px;background:#eee7d7;border-color:#ddd2ba;color:#5a6249}
+.header-divider{background:var(--line)}.demo-dot{background:#8c947a}
+.breadcrumb,.breadcrumb span{color:var(--text-muted)}.breadcrumb b{color:var(--text-secondary)}
+h1{font-family:Georgia,'Times New Roman',serif;font-weight:400;font-size:36px;line-height:1.2;letter-spacing:-.6px;color:#30362a}
+h2,.panel-title h2,.card-heading h2{color:#363e2e;font-weight:500}
+.eyebrow,.dashboard-toolbar .eyebrow{color:#747867;letter-spacing:0;font-size:12px}
+.page-heading p{color:var(--text-muted)}.network-pill{border-radius:4px;border-color:#ddd8ca;background:#fcfaf5;color:var(--text-muted)}
+.demo-banner{border:1px solid #e3dccd;border-left:3px solid #bca371;border-radius:4px;background:#f0ece2;color:#696d60}
+.demo-banner strong{color:#505847}
+.kpi-card{background:#fbf9f4;border:1px solid #e8e2d7;border-radius:4px;box-shadow:none;padding:24px}
+.kpi-card>span{color:#5c6353;font-size:12px;font-weight:500}
+.kpi-card>strong{font-size:34px;color:#323b2b;font-weight:500}
+.kpi-card>small{color:var(--text-muted)}.kpi-alert{border-color:#decaa8;background:#fbf7ee}
+.kpi-alert>strong{color:#826132}
+.dashboard-panel,.search-card,.data-card,.summary,.redistribution-card{background:var(--surface);border-color:#e4dfd4;border-radius:8px;box-shadow:none}
+.panel-title{border-bottom:1px solid #ebe6db}.panel-title>a{color:#677244;text-decoration:underline;text-underline-offset:3px}
+.panel-title h2{font-size:16px}.panel-title p{color:var(--text-muted)}
+.inventory-table th{background:#f2efe7;border-color:#e4dfd4;color:#686e5b;font-weight:500}
+.inventory-table td{border-color:#ebe6db;color:var(--text-secondary)}
+.inventory-table tbody tr:hover{background:#f8f5ed}
+.inventory-table td strong{color:#37402e}.inventory-table td small,.inventory-table td small span{color:#737867}
+.inventory-table td b{color:#3b4531}.table-action{color:#596936}
+.tag{background:#efebe1;color:#696e5c;border-radius:3px}
+.health-bar,.forecast-families .health-bar{height:5px;border-radius:2px;background:#ebe6da}
+.health-bar>span{background:#526040;border-radius:2px}
+.store-health{border-color:#e4dfd4}.store-health strong{color:#3b4531}.store-health>div>span,.store-health>small{color:var(--text-muted)}
+.availability-ring{background:conic-gradient(#414e34 var(--share),#d9c198 0)}
+.availability-ring:before{background:var(--surface)}.availability-ring strong{color:#38422e}
+.availability-caption strong{color:#4a563c}.availability-caption p,.availability-caption>span{color:#707764}
+.availability-caption i{background:#414e34}
+.dashboard-tip{background:#f0ece1;border:1px solid #e6decb;border-radius:4px}
+.dashboard-tip strong{color:#4c583f}.dashboard-tip p{color:#747765}.dashboard-tip a{color:#5a6839}
+.dashboard-sources,.forecast-chart-note,.money-label,.result-note{color:var(--text-muted)}
+.dashboard-sources summary:hover{color:#596936}
+.primary{border-radius:4px;background:#465237;border-color:#465237;color:#fffdf6;font-weight:500}
+.primary:hover{background:#344029;border-color:#344029}
+.search-button{background:#b18b4d;border-color:#b18b4d;color:#20271b}
+.search-button:hover{background:#bf9c62;border-color:#bf9c62}
+.secondary{background:#fbf8f0;border-color:#d6cebb;border-radius:4px;color:#505a40}
+.secondary:hover{background:#f0e9da}
+input,select{border-color:#d4cebf;border-radius:4px;background:#fffdf9;color:#3b4331}
+input:focus,select:focus{border-color:#9c875b;box-shadow:0 0 0 2px #b3976020}
+label,.dashboard-filters label{color:#5b6350}
+.dashboard-filters select{border-radius:4px}.section-icon{background:#eeeadd;color:#69764e;border-radius:4px}
+.example{border-radius:4px;border-color:#e1daca;background:#fcfaf5;color:#687254}
+.example.active{border-color:#c1ab7f;background:#f1e6cf;color:#66532c}
+.examples{border-color:#e5dfd0}.examples>span{color:#747867}
+.stage{border-color:#e4dfd4;border-radius:8px;background:var(--surface)}
+.stage.top-choice{border-color:#a6af93;background:#fcfdf8}
+.stage h3{color:#3c4731}.stage-top small{color:var(--text-muted)}.number{border-radius:4px;background:#eeeee3;border-color:#e0e0d1;color:#778066}
+.top-choice .number{background:#48563a;border-color:#48563a;color:white}
+.stock-line,.trace,.mini-table td,.mini-table th{border-color:#e4dfd4}
+.stage-body,.summary dt,.trace p{color:var(--text-secondary)}.stage-body strong{color:#3c4731}
+.mini-table tr.best{background:#f0f1e7;color:#4f5d37}
+.status.success,.stock-state.healthy,.redistribution-safe{background:#edf1e5;color:#426038}
+.status.warning,.stock-state.elevated{background:#f7edd9;color:#805b20}
+.stock-state.critical{background:#f8eae4;color:#9b4536}
+.summary-head{background:#f0ecdf;border-bottom-color:#e4dccb}
+.summary-head h3{font:400 24px/1.3 Georgia,'Times New Roman',serif;color:#3b432e}
+.summary-head .eyebrow,.summary-head p{color:#727660}
+.money,.redistribution-value strong{color:#4c5c36}
+.trace summary,.assistant-response summary{color:#566a36}
+.redistribution-route>span:not(.tag){border-color:#dcd8c8;background:#f2efe6;color:#5a644a}
+.redistribution-route i{color:#ad956b}.redistribution-card h3{color:#3e4930}
+.redistribution-value{border-color:#e5dfd1}.redistribution-value span,.redistribution-ref,.redistribution-reason{color:var(--text-secondary)}
+.forecast-horizons button{border-radius:4px;background:#fcfaf5;border-color:#ded8c9;color:#65704f}
+.forecast-horizons button.active{background:#efe3cb;border-color:#bfa26f;color:#5f4e2c}
+.forecast-horizons button span{color:#7a7a65}
+.forecast-chart path[stroke],.forecast-chart circle[stroke]{stroke:#465237}
+.forecast-chart line[stroke]{stroke:#e6dfd0}.forecast-chart polygon{fill:#ece3d1}
+.forecast-chart circle{fill:#fffdf9}
+.forecast-chart text{fill:#777968}.forecast-chart text.chart-value{fill:#4c5e33}
+.forecast-legend{color:#747765}.forecast-legend i{background:#465237}.forecast-legend i.band{background:#e8d9bc}
+.forecast-families>div>div:first-child{color:#5b6747}
+dialog{background:#fffdf8;border-color:#ddd7c8;border-radius:8px}
+dialog h2{color:#3c462f}.modal-icon{border-radius:4px;background:#efeadc;color:#6b774f}
+.modal-note{background:#f2eee3;border-radius:4px;color:#72755f}
+.success-banner{border-color:#d1dbc4;background:#eef3e7;color:#486637;border-radius:4px}
+footer{border-color:#e2dccf;color:#7a7b6a}
+.assistant-launch{background:#3b472f;border-color:#3b472f;border-radius:6px;box-shadow:0 4px 16px #2b302612}
+.assistant-launch:hover{background:#4d5b3e}
+.assistant-window{border-color:#d2ccb9;border-radius:8px;background:#fffdf8;box-shadow:0 12px 40px #2c30251a}
+.assistant-drag{background:#3b472f;color:#fffdf5}
+.assistant-drag h2{color:#faf5e8}.assistant-drag small{color:#c8d0bc}.assistant-drag button{color:#eee5cf}
+.assistant-logo{background:#526043;color:#dfc89f;border-radius:4px}
+.assistant-notice{background:#f0eada;border-color:#e2d8c3;color:#75765f}
+.assistant-response{background:#f5f2e9;border-color:#e5dfcf;color:#586149;border-radius:6px}
+.assistant-response p{color:#586149}.assistant-user{background:#e9eddf;border-color:#d6dfc7;color:#465637;border-radius:6px}
+.assistant-response .assistant-source{border-color:#e2dbca;color:#787c68}
+.assistant-response details{border-color:#e2dbca}
+.assistant-suggestions{border-color:#e4dfd2}.assistant-suggestions button{background:#fcfaf4;border-color:#ddd6c5;border-radius:4px;color:#6a7454}
+.assistant-form{background:#fffdf8;border-color:#cfc8b6;border-radius:4px}
+.assistant-form:focus-within{border-color:#a38b5c;box-shadow:0 0 0 2px #b3976018}
+.assistant-form>button{background:#465237;border-radius:4px}
+.assistant-footnote{color:#7b7f6a}.assistant-reposition{color:#697a45}
+button:focus-visible,a:focus-visible{outline-color:#8e713f}
+@media(max-width:760px){
+  .sidebar{background:var(--sidebar);border-color:#303829;padding:20px 16px 16px}
+  .brand{font-size:25px;padding:0}.brand small{color:#c5cabb}
+  nav a{height:40px}.sidebar-bottom{background:transparent}
+  .profile-details #demo-role{background:#444e37;color:#f8f4e9;border-color:#697158;border-radius:4px}
+  header{background:#fcfaf6}.header-search{background:#f0ede5}
+  h1{font-size:30px;letter-spacing:-.3px}.kpi-card{padding:16px}
+  .kpi-card>strong{font-size:30px}.kpi-card>strong.kpi-money{font-size:24px}
+  .summary-head h3{font-size:23px}.assistant-window{border-radius:8px}.assistant-launch{border-radius:6px}
+}
+/* Navigation repliable : la commande reste accessible dans l’en-tête. */
+.sidebar-toggle{display:flex;align-items:center;justify-content:center;gap:8px;height:36px;min-width:36px;padding:8px;border:1px solid #d6cebb;border-radius:4px;background:#f7f3e9;color:#526040;flex-shrink:0;cursor:pointer}
+.sidebar-toggle:hover{background:#eae4d7}.sidebar-toggle .ui-icon{width:18px;height:18px}
+.sidebar-toggle-label{display:none;font-size:12px}.sidebar-collapsed .app{margin-left:0}
+.sidebar-collapsed .sidebar-toggle-arrow{transform:translateX(29px) scaleX(-1)}
+@media(max-width:1150px){header{gap:12px}}
+@media(max-width:760px){.sidebar-toggle{padding:8px 12px}.sidebar-toggle-label{display:inline}.sidebar-collapsed .app{margin-left:0}header{gap:8px}.header-search{min-width:0}}
+/* Signature Stockop : contraste typographique et monogramme discret. */
+.sidebar .brand{display:flex;align-items:center;gap:12px;padding:4px;color:#f8f3e7;text-decoration:none}
+.sidebar .brand-icon{display:grid;place-items:center;flex:0 0 40px;width:40px;height:44px;border:1px solid #ac9461;border-radius:3px;background:transparent;color:#d2b579;font:400 32px/1 Baskerville,'Palatino Linotype',Georgia,serif;box-shadow:none;padding-top:2px}
+.brand-copy{display:block;min-width:0}
+.sidebar .brand-wordmark{display:block;white-space:nowrap;font:400 36px/1.05 Baskerville,'Palatino Linotype',Georgia,serif;letter-spacing:-.7px;color:#f8f3e7}
+.sidebar .brand-light{font:inherit;letter-spacing:inherit;color:#d9c394}
+.sidebar .brand small{display:block;margin-top:8px;font:400 11px/1.45 'DM Sans',system-ui,sans-serif;letter-spacing:0;color:#c1c7b5}
+.sidebar .brand:focus-visible{outline:2px solid #ddc18a;outline-offset:6px;border-radius:4px}
+@media(max-width:760px){.sidebar .brand{padding:0;gap:12px}.sidebar .brand-wordmark{font-size:34px}.sidebar .brand-icon{width:36px;height:40px;flex-basis:36px;font-size:30px}.sidebar .brand small{margin-top:4px}}

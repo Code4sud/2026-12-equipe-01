@@ -1,0 +1,61 @@
+/* Stockop — composants liés à l’API : connexion, chargement, erreurs, pagination. */
+
+/* ---------- Connexion ---------- */
+.login-screen{display:none}
+body.logged-out .login-screen{display:grid;place-items:center;position:fixed;inset:0;z-index:50;background:var(--sidebar);padding:24px}
+body.logged-out .sidebar,body.logged-out .app,body.logged-out .assistant-launch,body.logged-out .assistant-window{display:none!important}
+.login-card{width:min(380px,100%);display:grid;gap:14px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:32px;color:var(--text-primary);box-shadow:0 24px 60px #0003}
+.login-card .brand-icon{display:grid;place-items:center;border:1px solid #a68b55;border-radius:4px;color:#a68b55;font:400 28px Georgia,serif;width:36px;height:40px}
+.login-card h1{font:400 30px/1 Georgia,'Times New Roman',serif;margin:4px 0 0}
+.login-card>p{margin:0 0 8px;color:var(--text-muted);font-size:13px}
+.login-card label{display:grid;gap:6px;font-size:13px;color:var(--text-secondary)}
+.login-card input{font:inherit;font-size:14px;padding:10px 12px;border:1px solid var(--line);border-radius:4px;background:#fff;color:var(--text-primary)}
+.login-card input:focus-visible{outline:2px solid var(--gold);outline-offset:1px}
+.login-card .primary{justify-content:center;padding:12px;margin-top:4px}
+.login-error{min-height:18px;margin:0;color:var(--critical);font-size:13px}
+
+.logout-button{margin-top:8px;padding:6px 10px;border:1px solid #697158;border-radius:4px;background:transparent;color:#e0e4d7;font:inherit;font-size:12px;cursor:pointer;align-self:flex-start}
+.logout-button:hover{background:#454e39;color:#fffdf6}
+.logout-button:focus-visible{outline:2px solid #e4c890;outline-offset:2px}
+
+/* ---------- États ---------- */
+.state-loading{display:flex;align-items:center;justify-content:center;gap:12px;margin-top:24px}
+.state-loading p{margin:0}
+.spinner{width:18px;height:18px;border:2px solid var(--line);border-top-color:var(--accent);border-radius:50%;animation:stockop-spin .8s linear infinite}
+@keyframes stockop-spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.spinner{animation-duration:2.4s}}
+.state-error{margin-top:24px;border-color:#e7c9bf;background:var(--critical-soft)}
+.state-error h2{color:var(--critical)}
+
+/* ---------- Tableaux et pagination ---------- */
+.pager{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 0 0;font-size:13px;color:var(--text-muted)}
+.pager button{padding:6px 12px;font-size:13px}
+.pager button:disabled{opacity:.45;cursor:not-allowed}
+.row-actions{white-space:nowrap}
+.row-actions .table-action+.table-action{margin-left:8px}
+.inventory-table td small{display:block}
+.inventory-table td .table-action{margin-top:4px}
+.part-picker{margin-top:24px}
+.sep{margin:0 8px}
+
+/* ---------- Cascade ---------- */
+.rationale{font-size:13px;line-height:1.5;color:var(--text-secondary);margin:12px 0}
+.trace code{font-size:12px;white-space:normal;word-break:break-word}
+.mini-table small{color:var(--text-muted)}
+.dialog-comment{display:grid;gap:6px;font-size:13px;color:var(--text-secondary);margin:12px 0;text-align:left}
+.dialog-comment textarea{font:inherit;font-size:14px;padding:8px 10px;border:1px solid var(--line);border-radius:4px;resize:vertical}
+
+/* ---------- Tableau de bord et prévisions ---------- */
+.health-critical>span{background:var(--critical)}
+.health-elevated>span{background:var(--gold)}
+.health-healthy>span{background:var(--positive)}
+.forecast-legend i.dashed{background:repeating-linear-gradient(90deg,#bd995c 0 5px,transparent 5px 9px)}
+.forecast-legend i.band{background:#efe7d6}
+.forecast-method{font-size:13px;line-height:1.5;color:var(--text-secondary);padding:0 20px;margin:0 0 8px}
+.forecast-chart path.forecast-line{stroke:var(--gold)}
+
+/* ---------- Assistant ---------- */
+.assistant-pending{opacity:.7;font-style:italic}
+.assistant-error{border-color:#e7c9bf;background:var(--critical-soft);color:var(--critical)}
+.assistant-suggestions:empty{display:none}
+.assistant-form button:disabled{opacity:.5;cursor:wait}

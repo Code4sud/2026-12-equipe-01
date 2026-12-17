@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#373f2e"><title>Stockop — Recherche & approvisionnement</title>
+<link rel="stylesheet" href="css/styles.css?v=20261217-20"><link rel="stylesheet" href="css/theme.css?v=20261217-20"><link rel="stylesheet" href="css/olive.css?v=20261217-20"><link rel="stylesheet" href="css/app.css?v=20261217-20">
+<script src="js/icons.js?v=20261217-20" defer></script><script src="js/api.js?v=20261217-20" defer></script><script src="js/dashboard.js?v=20261217-20" defer></script><script src="js/search.js?v=20261217-20" defer></script><script src="js/stocks.js?v=20261217-20" defer></script><script src="js/dormants.js?v=20261217-20" defer></script><script src="js/forecasts.js?v=20261217-20" defer></script><script src="js/assistant.js?v=20261217-20" defer></script><script src="js/app.js?v=20261217-20" defer></script>
+</head>
+<body class="logged-out">
+<section class="login-screen" id="login-screen" aria-labelledby="login-title">
+<form class="login-card" id="login-form">
+<span class="brand-icon" aria-hidden="true">S</span>
+<h1 id="login-title">Stock<span class="brand-light">op</span></h1>
+<p>L’intelligence du stock partagé · Réseau SGAMI Sud</p>
+<label>Identifiant<input id="login-username" autocomplete="username" required maxlength="80" placeholder="demo_central"></label>
+<label>Mot de passe<input id="login-password" type="password" autocomplete="current-password" required maxlength="200"></label>
+<p class="login-error" id="login-error" role="alert"></p>
+<button class="primary" type="submit">Se connecter <span>→</span></button>
+</form>
+</section>
+<aside class="sidebar" id="sidebar">
+<a class="brand" href="#dashboard" aria-label="Stockop — Accueil"><span class="brand-icon" aria-hidden="true">S</span><span class="brand-copy"><span class="brand-wordmark">Stock<span class="brand-light">op</span></span><small>L’intelligence du stock partagé</small></span></a>
+<div class="workspace"><span class="workspace-icon"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="5" rx="1"/><rect x="2" y="16" width="6" height="5" rx="1"/><rect x="16" y="16" width="6" height="5" rx="1"/><path d="M12 8v4M5 16v-4h14v4"/></svg></span><div>Réseau SGAMI Sud<small id="workspace-scope">—</small></div><span class="online"></span></div>
+<div class="nav-label">Espace de travail</div>
+<nav aria-label="Navigation principale">
+<a href="#dashboard" data-page="dashboard"><span><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg></span>Tableau de bord</a>
+<a href="#recherche" data-page="recherche"><span><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6"/><path d="m15 15 5 5"/></svg></span>Recherche & cascade<span class="nav-arrow">↗</span></a>
+<a href="#stocks" data-page="stocks"><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 7 9-4 9 4-9 4-9-4Z"/><path d="M3 7v10l9 4 9-4V7M12 11v10M7.5 5l9 4"/></svg></span>Stocks du réseau</a>
+<a href="#alertes" data-page="alertes"><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 17h14l-2-3V9a5 5 0 0 0-10 0v5l-2 3ZM10 21h4"/></svg></span>Alertes & ruptures<span class="badge" id="alert-badge"></span></a>
+<a href="#previsions" data-page="previsions"><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h17M4 20V4m3 10 5-5 4 3 5-7"/></svg></span>Prévisions des besoins</a>
+<a href="#dormants" data-page="dormants"><span><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>Stocks dormants</a>
+</nav>
+<div class="sidebar-note"><strong>Priorité au stock du réseau</strong><p>Mobilisez les stocks existants avant de commander.</p><span class="network-art">● ─── ◉ ─── ●</span></div>
+<div class="sidebar-bottom"><span class="avatar" id="profile-avatar">—</span><div class="profile-details"><span class="profile-name" id="profile-name">—</span><small id="profile-role">—</small><button type="button" class="logout-button" id="logout-button">Se déconnecter</button></div></div>
+</aside>
+<div class="app">
+<header><button type="button" class="sidebar-toggle" id="sidebar-toggle" aria-controls="sidebar" aria-expanded="true" aria-label="Fermer la barre latérale" title="Fermer la barre latérale"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/><path class="sidebar-toggle-arrow" d="m16 9-3 3 3 3"/></svg><span class="sidebar-toggle-label">Menu</span></button><div class="breadcrumb">Espace de travail <span>/</span> <b id="breadcrumb">Recherche & cascade</b></div><form class="header-search" id="header-search" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/></svg><label class="sr-only" for="header-query">Rechercher une pièce dans le réseau</label><input id="header-query" placeholder="Référence ou désignation" maxlength="120" required><button type="submit" aria-label="Lancer la recherche rapide">→</button></form><div class="header-right"><span class="demo-dot" id="data-status-dot"></span> <span id="data-status">Connexion…</span> <span class="header-divider"></span><span class="header-avatar" id="header-profile">—</span></div></header>
+<main>
+<div class="page-heading"><div><div class="eyebrow">Approvisionnement</div><h1 id="page-title">Recherche de pièces</h1><p id="page-subtitle">Cherchez dans votre stock, mobilisez le réseau, puis comparez les fournisseurs.</p></div><span class="network-pill" id="network-pill"><span class="online"></span> —</span></div>
+<section id="dashboard-page" hidden></section>
+<section id="search-page" hidden>
+<form class="search-card" id="search-form"><div class="card-heading"><span class="section-icon"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6"/><path d="m15 15 5 5"/></svg></span><div><h2>Rechercher une pièce</h2><p>Stock local, transfert ou fournisseur</p></div><span class="step-label">Nouvelle demande</span></div>
+<div class="form-grid"><label>Magasin demandeur<select id="store"></select></label><label>Pièce ou référence<div class="input-icon"><span><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6"/><path d="m15 15 5 5"/></svg></span><input id="query" required maxlength="200" placeholder="Référence (ex. 0001-00207) ou désignation"></div></label><label>Quantité<input id="quantity" type="number" min="1" max="9999" step="1" value="1" required></label><button class="primary search-button" type="submit">Lancer la recherche <span>→</span></button></div>
+</form>
+<div id="part-results" aria-live="polite"></div>
+<div id="results" aria-live="polite"></div>
+</section>
+<section id="other-page" hidden></section>
+<footer><span><span class="online"></span> Stockop <span class="footer-dot">·</span> SGAMI Sud</span><span>L’IA recommande. Vous décidez.</span></footer>
+</main>
+</div>
+<dialog id="confirm-dialog"><form method="dialog"><span class="modal-icon"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg></span><h2>Valider cette proposition ?</h2><p id="confirm-description"></p><label class="dialog-comment">Commentaire (facultatif)<textarea id="confirm-comment" rows="2" maxlength="500"></textarea></label><div class="modal-note">La proposition est enregistrée et validée à votre nom. Aucune commande ni expédition n’est déclenchée automatiquement.</div><div class="modal-actions"><button value="cancel" class="secondary">Annuler</button><button value="confirm" class="primary">Valider la proposition</button></div></form></dialog>
+</body></html>

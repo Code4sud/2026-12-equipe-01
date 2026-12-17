@@ -1,6 +1,6 @@
 """Pydantic v2 schemas for the STOCK-IA API.
 
-Faithful copy of `components/schemas` from openapi.yaml (v1.1.0), using the
+Faithful copy of `components/schemas` from openapi.yaml (v1.2.0), using the
 exact contract names. Any contract change must be mirrored here.
 
 Wire names (class names, field names, enum values, descriptions) stay French
@@ -345,6 +345,55 @@ class Equivalents(BaseModel):
     parts: list[PartSummary]
 
 
+class PartStocks(BaseModel):
+    meta: Meta
+    part_id: str
+    items: list[StoreStock]
+    total_available_stock: float
+    total_value_excl_tax: float
+
+
+class CatalogOffer(BaseModel):
+    supplier_id: str
+    part_id: str
+    unit_price_excl_tax: float
+    delivery_days: float
+    min_order_quantity: float
+    availability: str
+    immediately_available: bool
+
+
+class PartSuppliers(BaseModel):
+    meta: Meta
+    part_id: str
+    items: list[CatalogOffer]
+
+
+class MovementItem(BaseModel):
+    movement_id: str
+    store_id: str
+    movement_type: str
+    quantity: float
+    movement_date: date | None = None
+
+
+class MonthlyMovements(BaseModel):
+    period: str = Field(..., description="Mois au format AAAA-MM.")
+    inbound: float
+    outbound: float
+
+
+class PartMovements(BaseModel):
+    meta: Meta
+    part_id: str
+    store_id: str | None = None
+    total_inbound: float
+    total_outbound: float
+    monthly: list[MonthlyMovements]
+    items: list[MovementItem]
+    pagination: Pagination
+
+
 # ---------- Cascade ----------
 class CascadeRequest(BaseModel):
     store_id: str
@@ -529,14 +578,40 @@ class UiLink(BaseModel):
     store_id: str | None = None
 
 
+class BackendCall(BaseModel):
+    route: str | None = Field(
+        default=None, description="Route backend choisie (nulle pour une question générale)."
+    )
+    function: str | None = Field(
+        default=None, description="Fonction Python réellement exécutée (nulle si non appelée)."
+    )
+    parameters: dict[str, Any]
+    status: str = Field(
+        description=(
+            "backend_data, no_data, needs_parameters, backend_error, "
+            "backend_not_implemented ou general_question."
+        )
+    )
+    error_code: str | None = None
+
+
 class MessageResponse(BaseModel):
     message_id: str
     status: MessageStatus
     answer: str
     meta: Meta
     calculations: list[ToolCalculation]
-    figures_verified: bool
+    figures_verified: bool = Field(
+        description=(
+            "Vrai si chaque nombre de la réponse est confirmé par les données "
+            "backend retournées."
+        )
+    )
     links: list[UiLink]
+    backend_calls: list[BackendCall] = Field(
+        default_factory=list,
+        description="Appels backend effectués pour produire la réponse, dans l'ordre.",
+    )
 
 
 class HistoryMessage(BaseModel):

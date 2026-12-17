@@ -38,3 +38,18 @@ jamais un en-tête CSV. C'est là, et seulement là, qu'il faut lire le françai
 
 `tests/test_contract.py` échoue si un chemin, un paramètre ou un `operationId` diverge
 de `openapi.yaml`.
+
+## Assistant IA et Docker
+
+L'agent Oreus est intégré à l'application backend. `POST /api/v1/assistant/chat` appelle les
+handlers du backend avec l'utilisateur authentifié ; les opérations encore en `501` sont
+signalées comme indisponibles, sans données simulées. Configurez `API_KEY` dans `.env`.
+
+Depuis la racine du dépôt, lancez le service et son conteneur avec :
+
+```bash
+docker compose up --build
+```
+
+L'API et l'agent partagent le port `8000`. PostgreSQL sert au contrôle de santé ; les données
+métier restent lues depuis les CSV, montés en lecture seule depuis `data/`.

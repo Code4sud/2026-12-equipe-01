@@ -17,13 +17,16 @@ from ..deps import (
     error_responses,
     resolve_store_scope,
 )
-from ..errors import not_implemented
 from ..schemas.models import (
     Equivalents,
     ForecastList,
     PartDetail,
+    PartMovements,
     PartSearchResponse,
+    PartStocks,
+    PartSuppliers,
 )
+from ..services import analytics
 from ..services import parts as parts_service
 
 router = APIRouter(tags=["Page 2 · Part lookup"])
@@ -101,5 +104,54 @@ def get_part_forecast(
     store_id: StoreIdQuery = None,
     horizon: Annotated[int | None, Query(description="Horizon en mois (1, 3 ou 6).")] = None,
 ) -> ForecastList:
-    resolve_store_scope(user, store_id)
-    raise not_implemented("getPartForecast")
+    scope = resolve_store_scope(user, store_id)
+    return analytics.part_forecast(part_id, scope, horizon)
+
+
+@router.get(
+    "/parts/{part_id}/stocks",
+    operation_id="getPartStocks",
+    summary="Stock d'une pièce dans chaque magasin",
+    response_model=PartStocks,
+    responses=error_responses(ERR_401, ERR_403, ERR_404),
+)
+def get_part_stocks(
+    user: CurrentUser, part_id: PartIdPath, store_id: StoreIdQuery = None
+) -> PartStocks:
+    scope = resolve_store_scope(user, store_id)
+    return analytics.part_stocks(part_id, scope)
+
+
+@router.get(
+    "/parts/{part_id}/suppliers",
+    operation_id="getPartSuppliers",
+    summary="Offres fournisseurs d'une pièce",
+    response_model=PartSuppliers,
+    responses=error_responses(ERR_401, ERR_404),
+)
+def get_part_suppliers(
+    user: CurrentUser,
+    part_id: PartIdPath,
+    include_equivalents: Annotated[
+        bool,
+        Query(description="Inclure les offres des pièces équivalentes."),
+    ] = False,
+) -> PartSuppliers:
+    return analytics.part_suppliers(part_id, include_equivalents)
+
+
+@router.get(
+    "/parts/{part_id}/movements",
+    operation_id="getPartMovements",
+    summary="Historique des mouvements d'une pièce",
+    response_model=PartMovements,
+    responses=error_responses(ERR_401, ERR_403, ERR_404),
+)
+def get_part_movements(
+    user: CurrentUser,
+    part_id: PartIdPath,
+    store_id: StoreIdQuery = None,
+    pagination: Pagination = None,
+) -> PartMovements:
+    scope = resolve_store_scope(user, store_id)
+    return analytics.part_movements(part_id, scope, pagination.page, pagination.page_size)

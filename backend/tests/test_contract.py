@@ -18,7 +18,7 @@ def _ops(spec: dict) -> dict:
     return out
 
 
-def test_all_25_contract_operations_are_exposed():
+def test_contract_operations_are_exposed():
     with open("../openapi.yaml", encoding="utf-8") as fh:
         contract = _ops(yaml.safe_load(fh))
     served = _ops(app.openapi())
@@ -74,8 +74,8 @@ def test_stub_returns_501_with_error_shape():
         "/api/v1/auth/login",
         json={"username": "demo_central", "password": "motdepasse_demo"},
     ).json()["access_token"]
-    r = client.get(
-        "/api/v1/forecasts",
+    r = client.post(
+        "/api/v1/assistant/conversations",
         headers={"Authorization": f"Bearer {token}"},
     )
     assert r.status_code == 501
