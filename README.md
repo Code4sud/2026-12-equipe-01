@@ -4,7 +4,7 @@ Projet de l'équipe 01, réalisé pendant le hackathon (L'Épopée, Marseille, 1
 
 ## Le projet
 
-STOCK-IA aide les responsables de magasins à rechercher une pièce dans leur stock, puis dans les autres magasins, avant de comparer les fournisseurs. Cette première interface utilise uniquement des données fictives et simule la validation humaine des propositions.
+Stockop aide les responsables de magasins à rechercher une pièce dans leur stock, puis dans les autres magasins, avant de comparer les fournisseurs. Cette première interface utilise uniquement des données fictives et simule la validation humaine des propositions.
 
 ## Lancer le projet
 

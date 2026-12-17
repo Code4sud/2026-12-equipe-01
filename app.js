@@ -119,3 +119,20 @@ $('#header-search').addEventListener('submit',event=>{
   if(location.hash==='#recherche')navigate();else location.hash='recherche';
   window.scrollTo({top:0,behavior:'smooth'});
 });
+
+// Le bouton reste dans l’en-tête, même lorsque la navigation est masquée.
+function setSidebarCollapsed(collapsed, persist=true) {
+  const sidebar=$('#sidebar'), toggle=$('#sidebar-toggle');
+  if(collapsed&&sidebar.contains(document.activeElement))toggle.focus();
+  sidebar.hidden=collapsed;
+  document.body.classList.toggle('sidebar-collapsed',collapsed);
+  toggle.setAttribute('aria-expanded',String(!collapsed));
+  const label=collapsed?'Ouvrir la barre latérale':'Fermer la barre latérale';
+  toggle.setAttribute('aria-label',label);
+  toggle.title=label;
+  if(persist)try{localStorage.setItem('stockia.sidebarCollapsed',String(collapsed));}catch{/* Fonctionne sans stockage local. */}
+}
+let initialSidebarCollapsed=false;
+try{initialSidebarCollapsed=localStorage.getItem('stockia.sidebarCollapsed')==='true';}catch{/* Navigation ouverte par défaut. */}
+setSidebarCollapsed(initialSidebarCollapsed,false);
+$('#sidebar-toggle').addEventListener('click',()=>setSidebarCollapsed(!$('#sidebar').hidden));
