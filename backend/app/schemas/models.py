@@ -388,6 +388,8 @@ class Level2Pooling(BaseModel):
     status: Literal["covered", "partial", "no_candidate", "not_evaluated"]
     covered_quantity: float
     candidates: list[TransferCandidate]
+    # Guard-rail formula and rejected counts (§11: trace why a donor was skipped).
+    calculation: CalculationDetail | None = None
 
 
 class SupplierOffer(BaseModel):
@@ -415,6 +417,8 @@ class Level3Suppliers(BaseModel):
     status: Literal["evaluated", "no_offers"]
     weights: ScoreWeights | None = None
     offers: list[SupplierOffer]
+    # Scoring formula and min-max bounds of this request (§9).
+    calculation: CalculationDetail | None = None
 
 
 class TransferVsPurchase(BaseModel):

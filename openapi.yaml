@@ -1251,6 +1251,11 @@ components:
         candidates:
           type: array
           items: { $ref: "#/components/schemas/TransferCandidate" }
+        calculation:
+          allOf: [{ $ref: "#/components/schemas/CalculationDetail" }]
+          description: |
+            Formule du garde-fou et compteurs du niveau : couples donneurs évalués, candidats écartés
+            par le plafond du seuil minimal.
     SupplierOffer:
       type: object
       required: [rank, supplier_id, part_id, unit_price_excl_tax, ordered_quantity, total_price_excl_tax, delivery_days, score]
@@ -1285,6 +1290,11 @@ components:
         offers:
           type: array
           items: { $ref: "#/components/schemas/SupplierOffer" }
+        calculation:
+          allOf: [{ $ref: "#/components/schemas/CalculationDetail" }]
+          description: |
+            Formule du score et bornes min-max de la demande : prix total HT, délai, échelle de
+            disponibilité, nombre d'offres évaluées.
     TransferVsPurchase:
       type: object
       description: |
