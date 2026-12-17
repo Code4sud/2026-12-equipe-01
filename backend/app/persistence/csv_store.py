@@ -338,6 +338,67 @@ def outbound_movements() -> dict[tuple[str, str], list[MovementRow]]:
     return grouped
 
 
+def category_pairs() -> dict[tuple[str, str], str]:
+    """Category per (store, part), read from `stocks_magasins.csv` only.
+
+    The movements file carries no category: a pair absent from the stock file
+    has no resolvable category and is excluded by a category filter.
+    """
+    return {
+        (row.store_id, row.part_id): row.category
+        for row in load_stocks()
+        if row.category
+    }
+
+
+def movement_part_ids() -> set[str]:
+    """Every part id seen in the movements file (stocked or not)."""
+    return {row.part_id for row in load_movements()}
+
+
+def month_key(day: date) -> str:
+    """Calendar month of a date, `AAAA-MM`."""
+    return f"{day.year:04d}-{day.month:02d}"
+
+
+def outbound_months() -> dict[tuple[str, str], dict[str, list[float]]]:
+    """Outbound movements grouped per (store, part) then per calendar month.
+
+    Each month keeps the list of movement quantities (not their sum) because
+    the forecast engine caps EVERY movement before aggregating it. ENTRÉE
+    movements are excluded: they measure replenishment, not demand.
+    """
+    grouped: dict[tuple[str, str], dict[str, list[float]]] = {}
+    for row in load_movements():
+        if row.movement_type != "SORTIE" or row.movement_date is None:
+            continue
+        per_month = grouped.setdefault((row.store_id, row.part_id), {})
+        per_month.setdefault(month_key(row.movement_date), []).append(row.quantity)
+    return grouped
+
+
+def percentile(values: list[float], ratio: float) -> float:
+    """Linear-interpolation percentile of a non-empty list."""
+    if not values:
+        return 0.0
+    ordered = sorted(values)
+    position = (len(ordered) - 1) * ratio
+    low = int(position)
+    high = min(low + 1, len(ordered) - 1)
+    fraction = position - low
+    return ordered[low] + (ordered[high] - ordered[low]) * fraction
+
+
+def outbound_cap(percentile_ratio: float) -> float:
+    """Cap threshold applied to each outbound movement (recomputed, never hardcoded)."""
+    quantities = [
+        row.quantity
+        for row in load_movements()
+        if row.movement_type == "SORTIE" and row.movement_date is not None
+    ]
+    return percentile(quantities, percentile_ratio)
+
+
 def window_start(reference: date, days: int) -> date:
     """First day of a rolling window of `days` days ending on `reference`."""
     return reference - timedelta(days=days)
