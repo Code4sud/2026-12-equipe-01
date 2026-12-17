@@ -42,7 +42,6 @@ FORECAST_METHOD = "moyenne_mobile_24_mois_ecretee"
 
 TOKEN_SECRET = os.getenv("JWT_SECRET", "dev-secret-a-changer-en-production")
 TOKEN_TTL_SECONDS = int(os.getenv("TOKEN_TTL_SECONDS", "28800"))
-DATA_DIR = os.getenv("DATA_DIR", "data")
 DATABASE_URL = os.getenv("DATABASE_URL", "")
 
 # Demo accounts (hackathon): one per profile.

@@ -34,7 +34,7 @@ from ..config import (
     RULES_VERSION,
 )
 from ..errors import ApiError
-from ..persistence import csv_store as store
+from ..persistence import db_store as store
 from ..schemas.models import (
     Category,
     Forecast,

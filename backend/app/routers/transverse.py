@@ -17,7 +17,7 @@ from ..config import (
 )
 from ..deps import CurrentUser, ERR_401, ERR_403, ERR_404, error_responses, get_current_user
 from ..errors import ApiError
-from ..persistence import csv_store as store
+from ..persistence import db_store as store
 from ..persistence.health import check_database
 from ..schemas.models import (
     ComponentState,

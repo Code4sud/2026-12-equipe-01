@@ -7,7 +7,7 @@ that is `services/forecasts.py`, a separate engine on separate routes
 feature: an alert reads `stocks_magasins.csv` and a 180-day average, a forecast
 reads outbound movements only over 24 closed months and knows nothing of stock.
 
-Deterministic, read from the CSV files through `csv_store`; no language model is
+Deterministic, read from PostgreSQL through `db_store`; no language model is
 involved. Same inputs and same `rules_version` give the same output. The
 formulas mirror `GET /config/rules`:
 
@@ -28,7 +28,7 @@ from functools import lru_cache
 
 from ..config import CONSUMPTION_WINDOW_DAYS, RULES_VERSION, SECURITY_COEFFICIENT
 from ..errors import ApiError
-from ..persistence import csv_store as store
+from ..persistence import db_store as store
 from ..schemas.models import (
     Alert,
     AlertCounters,
@@ -174,7 +174,7 @@ def _build_index(_key: tuple[str, int, int, int]) -> _Index:
 def _index() -> _Index:
     return _build_index(
         (
-            str(store.data_dir()),
+            store.data_date().isoformat(),
             id(store.load_stocks()),
             id(store.load_movements()),
             id(store.load_catalog()),

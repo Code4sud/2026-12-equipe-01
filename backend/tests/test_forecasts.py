@@ -1,4 +1,4 @@
-"""Forecast engine: anchored on the real CSVs and on the spec's reference values."""
+"""Forecast engine: anchored on the real dataset (PostgreSQL) and on the spec's reference values."""
 from __future__ import annotations
 
 from datetime import date
@@ -8,7 +8,7 @@ from fastapi.testclient import TestClient
 
 from app.config import RULES_VERSION
 from app.main import app
-from app.persistence import csv_store as store
+from app.persistence import db_store as store
 from app.services import forecasts as forecast_service
 from app.services.forecasts import forecast
 

@@ -164,16 +164,17 @@ def test_chat_calls_backend_using_authenticated_user(monkeypatch):
     ]
 
 
-def test_assistant_refuses_to_answer_when_no_data_is_loaded(monkeypatch, tmp_path):
-    from app.persistence import csv_store
+def test_assistant_refuses_to_answer_when_no_data_is_loaded(monkeypatch):
+    from app.persistence import db_store
 
-    monkeypatch.setenv("DATA_DIR", str(tmp_path))
-    csv_store.clear_cache()
+    # Base injoignable : le backend ne retombe pas sur les CSV, il signale la panne.
+    monkeypatch.setenv("DATABASE_URL", "postgresql://stockia:stockia@127.0.0.1:1/stockia")
+    db_store.clear_cache()
     try:
         context = call_backend("Donne-moi le tableau de bord de MAG_01", DEMO_USERS["demo_central"])
     finally:
         monkeypatch.undo()
-        csv_store.clear_cache()
+        db_store.clear_cache()
 
     assert context["result"]["status"] == "backend_error"
     assert context["result"]["error"]["code"] == "data_not_loaded"

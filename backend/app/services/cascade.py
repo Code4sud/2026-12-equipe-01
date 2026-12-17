@@ -18,7 +18,7 @@ from ..config import (
     TIME_VALUE_PER_DAY_EUR,
 )
 from ..errors import ApiError
-from ..persistence import csv_store as store
+from ..persistence import db_store as store
 from ..schemas.models import (
     CalculationDetail,
     CascadeRequest,

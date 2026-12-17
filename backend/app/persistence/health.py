@@ -1,7 +1,7 @@
 """Database availability probe.
 
-Returns `False` while the PostgreSQL layer is not wired (next step):
-`/health` reflects it honestly instead of pretending.
+`/health` reports `database: down` when this probe fails: the data layer
+(`db_store`) needs the same database, so the API is degraded as well.
 """
 from __future__ import annotations
 
