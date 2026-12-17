@@ -1,18 +1,97 @@
+# Stack STOCK-IA : une seule configuration pour tout le projet.
+#
+#   docker compose up --build                 # base + initialisation + API + interface
+#   docker compose up -d postgres pgadmin     # la base et sa console, sans l'application
+#   docker compose run --rm init --reset      # reconstruire la base depuis les CSV
+#
+# Variables surchargeables : FRONTEND_PORT (8080), POSTGRES_PORT (5432),
+# STOCK_IA_DATA_DIR (./data).
+#
+# Les données métier de l'API restent lues depuis les CSV (data/) : PostgreSQL
+# sert de base de contrôle (contrôle de santé, vues de réconciliation).
+
 services:
+  # ---------------------------------------------------------------------
+  # PostgreSQL : base de contrôle, joignable depuis la machine sur le port
+  # POSTGRES_PORT (utile quand le backend tourne hors Docker, cf.
+  # backend/.env qui pointe sur localhost:5432).
+  # ---------------------------------------------------------------------
   postgres:
     image: postgres:16-alpine
+    restart: unless-stopped
     environment:
       POSTGRES_DB: stockia
       POSTGRES_USER: stockia
       POSTGRES_PASSWORD: stockia
+      # encodage/serveur : UTF-8 et collation C pour que les tris soient stables
+      POSTGRES_INITDB_ARGS: "--encoding=UTF8 --lc-collate=C --lc-ctype=C"
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
     volumes:
-      - stockia-postgres:/var/lib/postgresql/data
+      - stockia_pgdata:/var/lib/postgresql/data
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U stockia -d stockia"]
       interval: 5s
-      timeout: 3s
+      timeout: 5s
       retries: 10
 
+  # ---------------------------------------------------------------------
+  # initialisation : une fois n'est pas coutume
+  #   1. audit des 5 CSV (doublons, valeurs vides, valeurs négatives)
+  #   2. import des CSV dans une base SQLite de travail
+  #   3. marquage des exercices + vues de réconciliation
+  #   4. génération des scripts 01/02/03 .sql
+  #   5. rejeu des scripts dans PostgreSQL, puis preuve que la cible
+  #      reproduit la source à l'unité près
+  # Le conteneur rend la main (exit 0) et ne redémarre pas. Relancer
+  # `docker compose up` ne touche plus une base déjà peuplée : c'est
+  # `docker compose run --rm init --reset` qui assume de la reconstruire.
+  # ---------------------------------------------------------------------
+  init:
+    build:
+      context: .
+      dockerfile: scripts/docker/Dockerfile.init
+    image: stockia-init:latest
+    restart: "no"
+    environment:
+      PGHOST: postgres
+      PGPORT: "5432"
+      PGUSER: stockia
+      PGPASSWORD: stockia
+      PGDATABASE: stockia
+      STOCKIA_CSV: /data
+      # STOCKIA_RESET: "1"   # décommente pour repartir des CSV à chaque up
+    volumes:
+      - ./scripts:/scripts:ro
+      - ./data:/data:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  pgadmin:
+    image: dpage/pgadmin4:latest
+    restart: unless-stopped
+    environment:
+      PGADMIN_DEFAULT_EMAIL: admin@stockia.fr
+      PGADMIN_DEFAULT_PASSWORD: stockia
+      PGADMIN_CONFIG_SERVER_MODE: 'False'
+      PGADMIN_CONFIG_MASTER_PASSWORD_REQUIRED: 'False'
+      PGADMIN_CONFIG_UPGRADE_CHECK_ENABLED: 'False'
+    ports:
+      - "${PGADMIN_PORT:-5050}:80"
+    volumes:
+      - stockia_pgadmin:/var/lib/pgadmin
+      - ./servers.json:/pgadmin4/servers.json:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  # ---------------------------------------------------------------------
+  # backend : API FastAPI + agent IA dans le même conteneur (port 8000).
+  # Le bloc `environment` ci-dessous écrase les valeurs de backend/.env,
+  # qui visent la machine hôte : dans le réseau Docker, la base s'appelle
+  # `postgres` et les CSV sont montés dans /app/data.
+  # ---------------------------------------------------------------------
   backend:
     build:
       context: ./backend
@@ -30,6 +109,10 @@ services:
       - ${STOCK_IA_DATA_DIR:-./data}:/app/data:ro
     restart: unless-stopped
 
+  # ---------------------------------------------------------------------
+  # frontend : nginx sert les fichiers statiques et relaie /api/ vers le
+  # backend, le navigateur reste sur une seule origine (pas de CORS).
+  # ---------------------------------------------------------------------
   frontend:
     build:
       context: ./frontend
@@ -40,4 +123,5 @@ services:
     restart: unless-stopped
 
 volumes:
-  stockia-postgres:
+  stockia_pgdata:
+  stockia_pgadmin:

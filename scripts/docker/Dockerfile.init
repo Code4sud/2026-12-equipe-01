@@ -6,7 +6,7 @@
 # en lecture seule depuis le dépôt, donc une modification de script est prise en
 # compte sans rebuild.
 #
-# Construite par le service `init` de docker-compose.yml :
+# Construite par le service `init` de compose.yaml :
 #     docker compose build init
 #     docker compose run --rm init --help
 
