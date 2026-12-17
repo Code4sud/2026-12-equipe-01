@@ -69,14 +69,14 @@ def test_store_scope_isolation():
 
 
 def test_stub_returns_501_with_error_shape():
+    """Routes not implemented yet keep the contract error shape."""
     token = client.post(
         "/api/v1/auth/login",
         json={"username": "demo_central", "password": "motdepasse_demo"},
     ).json()["access_token"]
-    r = client.post(
-        "/api/v1/cascade",
+    r = client.get(
+        "/api/v1/forecasts",
         headers={"Authorization": f"Bearer {token}"},
-        json={"store_id": "MAG_01", "part_id": "P000123", "quantity": 4},
     )
     assert r.status_code == 501
     assert r.json()["code"] == "not_implemented"
