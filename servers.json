@@ -1,0 +1,14 @@
+{
+  "Servers": {
+    "1": {
+      "Name": "STOCK-IA (PostgreSQL)",
+      "Group": "Servers",
+      "Host": "postgres",
+      "Port": 5432,
+      "MaintenanceDB": "stockia",
+      "Username": "stockia",
+      "SSLMode": "prefer",
+      "Comment": "Base stock-ia migree depuis stock.db (7 tables, 4 vues, 23 853 lignes)"
+    }
+  }
+}
