@@ -1,15 +1,9 @@
 {
-  "nom": "Stockop",
-  "pitch": "Une phrase qui dit ce que fait le projet.",
-  "description": "Premier paragraphe : le problème que vous résolvez.\n\nDeuxième paragraphe : comment ça marche, et ce que vous avez construit en trois jours.",
-  "ecoles": [
-    "École 1",
-    "École 2"
-  ],
-  "stack": [
-    "HTML",
-    "JavaScript"
-  ],
+  "nom": "Stock-IA",
+  "pitch": "Interface Web permettant une meilleure gestion des stocks inter magasins",
+  "description": "Nous voulons répondre au besoin d'aide à la décision, en anticipant et gérant les stocks (ruptures, dormeurs) entre 3 magasins de pièces détachées.\n\nDeuxième paragraphe : comment ça marche, et ce que vous avez construit en trois jours.",
+  "ecoles": ["Epitech", "Simplon"],
+  "stack": ["HTML", "JavaScript"],
   "demo": "",
   "video": "",
   "captures": []
