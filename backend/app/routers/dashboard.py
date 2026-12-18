@@ -5,6 +5,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Path, Query
 
+from ..config import DORMANT_DEFAULT_THRESHOLD_MONTHS, DORMANT_THRESHOLDS_MONTHS
 from ..deps import (
     ERR_401,
     ERR_403,
@@ -95,8 +96,16 @@ def get_alert(user: CurrentUser, alert_id: AlertIdPath) -> AlertDetail:
 def list_dormant_stock(
     user: CurrentUser,
     threshold_months: Annotated[
-        int, Query(alias="threshold_months", description="Durée minimale sans sortie, en mois.")
-    ] = 12,
+        int,
+        Query(
+            alias="threshold_months",
+            description=(
+                "Durée minimale sans sortie, en mois. Valeurs admises : "
+                + ", ".join(str(v) for v in DORMANT_THRESHOLDS_MONTHS)
+                + ". Toute autre valeur est refusée en 400 invalid_threshold."
+            ),
+        ),
+    ] = DORMANT_DEFAULT_THRESHOLD_MONTHS,
     store_id: StoreIdQuery = None,
     category: CategoryFilterQuery = None,
     pagination: Pagination = None,

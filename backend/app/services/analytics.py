@@ -26,7 +26,15 @@ from dataclasses import dataclass
 from datetime import date, timedelta
 from functools import lru_cache
 
-from ..config import CONSUMPTION_WINDOW_DAYS, RULES_VERSION, SECURITY_COEFFICIENT
+from ..config import (
+    ACTIVITY_WINDOW_DAYS,
+    CONSUMPTION_WINDOW_DAYS,
+    DORMANT_DEFAULT_THRESHOLD_MONTHS,
+    DORMANT_DEMAND_WINDOW_DAYS,
+    DORMANT_THRESHOLDS_MONTHS,
+    RULES_VERSION,
+    SECURITY_COEFFICIENT,
+)
 from ..errors import ApiError
 from ..persistence import db_store as store
 from ..schemas.models import (
@@ -57,7 +65,6 @@ from ..schemas.models import (
 )
 
 TREND_WINDOW_DAYS = 90
-ACTIVITY_WINDOW_DAYS = 365
 TREND_TOLERANCE = 0.2
 _CRITICALITY_ORDER = {Criticality.CRITICAL: 0, Criticality.HIGH: 1, Criticality.MODERATE: 2}
 
@@ -70,8 +77,13 @@ def _money(value: float) -> float:
     return round(value + 0.0, 2)
 
 
-def meta() -> Meta:
-    return Meta(data_date=store.data_date(), sources=store.sources(), rules_version=RULES_VERSION)
+def meta(sources: list[str] | None = None) -> Meta:
+    """Transparency block. `sources` restricts the list to the files actually read."""
+    return Meta(
+        data_date=store.data_date(),
+        sources=sources if sources is not None else store.sources(),
+        rules_version=RULES_VERSION,
+    )
 
 
 def _paginate(items: list, page: int, page_size: int) -> tuple[list, Pagination]:
@@ -104,6 +116,7 @@ class _Index:
     outbound: dict[tuple[str, str], list[store.MovementRow]]
     last_outbound: dict[tuple[str, str], date]
     window_outbound: dict[tuple[str, str], float]
+    demand_outbound: dict[tuple[str, str], float]
     lead_days: dict[str, tuple[float, str]]
     group_of: dict[str, list[str]]
     categories: dict[str, Category | None]
@@ -113,11 +126,13 @@ class _Index:
 
 @lru_cache(maxsize=4)
 def _build_index(_key: tuple[str, int, int, int]) -> _Index:
-    reference = store.data_date()
+    reference = date.fromisoformat(_key[0])
     start = store.window_start(reference, CONSUMPTION_WINDOW_DAYS)
+    demand_start = store.window_start(reference, DORMANT_DEMAND_WINDOW_DAYS)
     outbound = store.outbound_movements()
     last_outbound: dict[tuple[str, str], date] = {}
     window_outbound: dict[tuple[str, str], float] = {}
+    demand_outbound: dict[tuple[str, str], float] = {}
     for key, rows in outbound.items():
         dated = [mv.movement_date for mv in rows if mv.movement_date]
         if dated:
@@ -126,6 +141,11 @@ def _build_index(_key: tuple[str, int, int, int]) -> _Index:
             mv.quantity
             for mv in rows
             if mv.movement_date is not None and start < mv.movement_date <= reference
+        )
+        demand_outbound[key] = sum(
+            mv.quantity
+            for mv in rows
+            if mv.movement_date is not None and demand_start < mv.movement_date <= reference
         )
 
     groups: dict[str, list[str]] = {}
@@ -159,6 +179,7 @@ def _build_index(_key: tuple[str, int, int, int]) -> _Index:
         outbound=outbound,
         last_outbound=last_outbound,
         window_outbound=window_outbound,
+        demand_outbound=demand_outbound,
         lead_days=lead_days,
         group_of=group_of,
         categories=categories,
@@ -171,10 +192,11 @@ def _build_index(_key: tuple[str, int, int, int]) -> _Index:
     )
 
 
-def _index() -> _Index:
+def _index(reference: date | None = None) -> _Index:
+    ref = reference or store.data_date()
     return _build_index(
         (
-            store.data_date().isoformat(),
+            ref.isoformat(),
             id(store.load_stocks()),
             id(store.load_movements()),
             id(store.load_catalog()),
@@ -389,44 +411,104 @@ def get_alert(alert_id: str, scope_store_id: str | None, restrict: bool) -> Aler
 
 
 # ---------- Dormant stock ----------
+def _safety_stock(idx: _Index, lead: float, store_id: str, part_id: str) -> float:
+    """Brief formula, no floor: avg_daily * delivery_days * 1.5 (S 5.2b)."""
+    return _avg_daily(idx, store_id, part_id) * lead * SECURITY_COEFFICIENT
+
+
+def _months_label(quantity: float) -> str:
+    return f"{int(quantity)} unité" + ("s" if quantity != 1 else "")
+
+
+def _dormant_redistribution(
+    idx: _Index,
+    row: store.StockRow,
+    shortest: dict[str, float],
+    stocks: dict[tuple[str, str], store.StockRow],
+    stores: list[str],
+) -> Redistribution | None:
+    """Hardened rule (S 5.2): a need elsewhere, receiver in tension, donor able to cede."""
+    group = idx.group_of.get(row.part_id, [row.part_id])
+    lead_donor = shortest.get(row.part_id, 0.0)
+    donor_floor = max(
+        _safety_stock(idx, lead_donor, row.store_id, row.part_id), row.min_threshold
+    )
+    transferable = max(0.0, row.available_stock - donor_floor)
+    if transferable <= 0:
+        return None
+
+    best: tuple[tuple[float, str], float, str, float] | None = None
+    for other in stores:
+        if other == row.store_id:
+            continue
+        used = sum(idx.demand_outbound.get((other, part), 0.0) for part in group)
+        if used <= 0:
+            continue
+        needs: list[float] = []
+        for part in group:
+            other_row = stocks.get((other, part))
+            available = other_row.available_stock if other_row else 0.0
+            lead_other = shortest.get(part, 0.0)
+            floor = max(
+                _safety_stock(idx, lead_other, other, part),
+                other_row.min_threshold if other_row else 0.0,
+            )
+            if available < floor:
+                needs.append(floor - available)
+        if not needs:
+            continue
+        key = (-used, other)
+        if best is None or key < best[0]:
+            best = (key, used, other, max(needs))
+    if best is None:
+        return None
+
+    _, used, target, need = best
+    quantity = min(transferable, max(0.0, need))
+    reason = (
+        f"{int(used)} sortie{'s' if int(used) != 1 else ''} sur les "
+        f"{DORMANT_DEMAND_WINDOW_DAYS} derniers jours à {target} ; "
+        f"cession possible de {_months_label(quantity)} sur {int(row.physical_stock)} "
+        f"(cessible {int(transferable)}, disponible {int(row.available_stock)}, "
+        f"seuil {int(donor_floor)})"
+    )
+    return Redistribution(target_store_id=target, reason=reason)
+
+
 def _dormant_items(
-    threshold_months: int, store_id: str | None, category: Category | None
+    threshold_months: int,
+    store_id: str | None,
+    category: Category | str | None,
+    reference: date | None = None,
 ) -> list[DormantItem]:
-    if threshold_months < 1:
+    if threshold_months not in DORMANT_THRESHOLDS_MONTHS:
         raise ApiError(
-            400, "invalid_threshold", "Le seuil doit être d'au moins 1 mois.",
-            {"threshold_months": threshold_months},
+            400,
+            "invalid_threshold",
+            "Le seuil doit être l'une des valeurs autorisées : "
+            + ", ".join(str(v) for v in DORMANT_THRESHOLDS_MONTHS)
+            + ".",
+            {"threshold_months": threshold_months, "allowed": DORMANT_THRESHOLDS_MONTHS},
         )
-    idx = _index()
-    stores = sorted(store.stores_index())
+    resolved = store.data_date() if reference is None else reference
+    idx = _index(resolved)
+    if isinstance(category, str) and category in ("AUTO", "MOTO"):
+        category = Category(category)
+    elif isinstance(category, str):
+        category = None
+    stocks = store.stock_pairs()
+    shortest = store.shortest_delivery_days()
+    stores = sorted({key[0] for key in idx.demand_outbound})
     items: list[DormantItem] = []
     for row in store.load_stocks():
         if row.physical_stock <= 0 or not _in_scope(row, store_id, category):
             continue
         last = idx.last_outbound.get((row.store_id, row.part_id))
+        # Floor: the pipeline's first movement when the pair has no known outbound.
         since = last or idx.first_movement or idx.reference
         months = _months_between(since, idx.reference)
         if months < threshold_months:
             continue
-        redistribution = None
-        best: tuple[float, str] | None = None
-        for other in stores:
-            if other == row.store_id:
-                continue
-            used = sum(
-                idx.window_outbound.get((other, p), 0.0)
-                for p in idx.group_of.get(row.part_id, [row.part_id])
-            )
-            if used > 0 and (best is None or used > best[0]):
-                best = (used, other)
-        if best is not None:
-            redistribution = Redistribution(
-                target_store_id=best[1],
-                reason=(
-                    f"{best[0]:g} sorties sur les {CONSUMPTION_WINDOW_DAYS} derniers jours "
-                    "pour cette référence ou un équivalent"
-                ),
-            )
         items.append(
             DormantItem(
                 store_id=row.store_id,
@@ -438,11 +520,21 @@ def _dormant_items(
                 quantity=row.physical_stock,
                 weighted_avg_cost_eur=row.weighted_avg_cost_eur,
                 tied_up_value_excl_tax=_money(row.physical_stock * row.weighted_avg_cost_eur),
-                redistribution=redistribution,
+                redistribution=_dormant_redistribution(idx, row, shortest, stocks, stores),
             )
         )
     items.sort(key=lambda i: (-i.tied_up_value_excl_tax, i.store_id, i.part_id))
     return items
+
+
+def dormant(
+    threshold_months: int,
+    store_id: str | None,
+    category: str | None,
+    data_date: date,
+) -> list[DormantItem]:
+    """Pure entry point (no FastAPI): value at stake computable outside HTTP."""
+    return _dormant_items(threshold_months, store_id, category, reference=data_date)
 
 
 def list_dormant(
@@ -454,8 +546,15 @@ def list_dormant(
 ) -> DormantList:
     items = _dormant_items(threshold_months, store_id, category)
     window, pagination = _paginate(items, page, page_size)
+    sources = [
+        "stocks_magasins.csv",
+        "mouvements_stocks.csv",
+        "referentiel_equivalences.csv",
+    ]
+    if any(i.redistribution is not None for i in items):
+        sources.append("catalogue_fournisseurs.csv")
     return DormantList(
-        meta=meta(),
+        meta=meta(sources),
         threshold_months=threshold_months,
         total_value_excl_tax=_money(sum(i.tied_up_value_excl_tax for i in items)),
         items=window,
@@ -489,7 +588,7 @@ def dashboard_summary(store_id: str | None, category: Category | None) -> Dashbo
         high=sum(1 for c in alerts if c.alert.criticality is Criticality.HIGH),
         moderate=sum(1 for c in alerts if c.alert.criticality is Criticality.MODERATE),
     )
-    dormant = _dormant_items(12, store_id, category)
+    dormant = _dormant_items(DORMANT_DEFAULT_THRESHOLD_MONTHS, store_id, category)
 
     savings = 0.0
     for calc in alerts:
@@ -508,7 +607,7 @@ def dashboard_summary(store_id: str | None, category: Category | None) -> Dashbo
         stock_value_excl_tax=_money(value),
         alerts=counters,
         dormant_stock=DormantCounters(
-            threshold_months=12,
+            threshold_months=DORMANT_DEFAULT_THRESHOLD_MONTHS,
             reference_count=len(dormant),
             tied_up_value_excl_tax=_money(sum(i.tied_up_value_excl_tax for i in dormant)),
         ),

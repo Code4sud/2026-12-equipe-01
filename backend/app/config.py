@@ -5,16 +5,31 @@ import os
 
 from .schemas.models import Role, User
 
-RULES_VERSION = "1.1"
+# 1.2: dormant stock validates its threshold against the enum and applies the
+# hardened redistribution rule (donor cessibility + receiver tension). Two
+# behaviours changed, so answers are no longer the ones rendered under 1.1.
+# Spec: Jay/documents/stocks-dormants-spec/document.md (S 9).
+RULES_VERSION = "1.2"
 # Reference formulas from the brief, served by GET /config/rules.
 SECURITY_COEFFICIENT = 1.5
 # Rolling window (days) used for avg_daily_consumption of the safety stock.
 CONSUMPTION_WINDOW_DAYS = 180
+# Rolling window (days) under which a pair still counts as having activity.
+# Shared by the MODERATE alert level and the dormant demand window (S 9).
+ACTIVITY_WINDOW_DAYS = 365
 # Value of one day of wait (EUR), used to break transfer vs purchase conflicts.
 TIME_VALUE_PER_DAY_EUR = 5.0
 # Keys mirror the fields of the contract model `SupplierScoreWeights`.
 SCORE_WEIGHTS = {"price": 0.6, "lead_time": 0.3, "availability": 0.1}
+# ---------- Dormant stock (P1) ----------
+# Spec: Jay/documents/stocks-dormants-spec/document.md (S 9).
+# Thresholds allowed by the contract, also used to validate the query param.
 DORMANT_THRESHOLDS_MONTHS = [6, 12, 24]
+# Default of the route AND of the dashboard KPI: a single source.
+DORMANT_DEFAULT_THRESHOLD_MONTHS = 12
+# Rolling window before data_date qualifying an active need elsewhere. Reuses
+# the alerts constant: same definition of activity across the dashboard.
+DORMANT_DEMAND_WINDOW_DAYS = ACTIVITY_WINDOW_DAYS
 
 # ---------- Forecasts (P3) ----------
 # Spec: Jay/documents/previsions-consommation-spec/document.md (§ 8).
