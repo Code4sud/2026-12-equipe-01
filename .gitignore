@@ -14,3 +14,4 @@ Jay/
 # Données du hackathon : jamais dans un dépôt public (voir data/README.md)
 data/*
 !data/README.md
+test.text

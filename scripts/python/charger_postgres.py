@@ -167,11 +167,14 @@ def schema_present(conn: "PgConnection") -> bool:
 
 def tout_supprimer(conn: "PgConnection") -> None:
     with conn.cursor() as cur:
+        cur.execute("SELECT to_regclass('public.proposition')")
+        if cur.fetchone()[0] is not None:
+            cur.execute("DELETE FROM public.proposition")
         for vue in VUES:
             cur.execute(f"DROP VIEW IF EXISTS {vue} CASCADE")
         for table in TABLES:
             cur.execute(f"DROP TABLE IF EXISTS {table} CASCADE")
-    print("  tables et vues supprimées (7 tables, 4 vues attendues).")
+    print("  tables et vues supprimées ; demandes applicatives vidées si présentes.")
 
 
 # --------------------------------------------------------------------------------------
