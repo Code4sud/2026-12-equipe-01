@@ -60,11 +60,15 @@ async function runCascade(partId) {
   const ticket = ++searchTicket;
   currentTrace = null;
   $('#results').innerHTML = loadingBlock('Analyse du stock local, du réseau et des fournisseurs…');
+  // Le résultat s'affiche sous la liste des pièces : on l'amène à l'écran,
+  // sinon le clic sur « Lancer la cascade » semble ne rien faire.
+  $('#results').scrollIntoView({ behavior: 'smooth', block: 'start' });
   try {
     const trace = await api('/cascade', { method: 'POST', body: { store_id: request.store, part_id: partId, quantity: request.quantity } });
     if (ticket !== searchTicket) return;
     currentTrace = trace;
     renderTrace(trace);
+    $('#results').scrollIntoView({ behavior: 'smooth', block: 'start' });
   } catch (error) {
     if (ticket === searchTicket) $('#results').innerHTML = errorBlock(error);
   }

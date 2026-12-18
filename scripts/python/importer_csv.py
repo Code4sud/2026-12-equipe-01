@@ -34,6 +34,9 @@ import uuid
 from collections import Counter
 from typing import Dict, List, Optional, Tuple
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from harmoniser_libelles import harmoniser  # noqa: E402  (même dossier)
+
 FICHIERS = {
     "magasins": "referentiel_magasins.csv",
     "stocks": "stocks_magasins.csv",
@@ -90,7 +93,9 @@ CREATE INDEX idx_pieces_equivalence ON pieces(id_equivalence);
 CREATE TABLE stock_mag (
     id_mag          TEXT NOT NULL REFERENCES magasin(id) ON DELETE CASCADE,
     id_piece        TEXT NOT NULL REFERENCES pieces(id)  ON DELETE CASCADE,
-    designation     TEXT NOT NULL,
+    designation     TEXT NOT NULL,           -- libellé d'origine, jamais modifié
+    designation_normalisee TEXT,             -- libellé harmonisé (harmoniser_libelles.py)
+    nature_libelle  TEXT CHECK (nature_libelle IN ('REEL', 'GENERIQUE', 'RENVOI', 'EQUIVALENT')),
     date_extraction TEXT NOT NULL DEFAULT (date('now')),
     categorie       TEXT CHECK (categorie IN ('AUTO', 'MOTO')),
     stock_physique  INTEGER NOT NULL DEFAULT 0 CHECK (stock_physique >= 0),
@@ -261,16 +266,21 @@ def importer(dossier: str, chemin_db: str) -> Dict[str, int]:
 
         # ---- passe 5 : stocks (upsert sur la clé composée) --------------------------
         def upsert_stock(r: dict) -> tuple:
+            libelle = harmoniser(r["designation"])
             return (id_mag[r["id_magasin"].strip()], id_piece[r["id_piece"].strip()],
-                    r["designation"].strip(), r["date_extraction"].strip(),
+                    r["designation"].strip(), libelle.normalise, libelle.nature,
+                    r["date_extraction"].strip(),
                     propre(r["categorie"]), entier(r["stock_physique"]),
                     entier(r["stock_reserve"]), entier(r["seuil_min"]), reel(r["pmp_euro"]))
 
         conn.executemany(
-            "INSERT INTO stock_mag (id_mag, id_piece, designation, date_extraction, categorie, "
-            "stock_physique, stock_reserve, seuil_min, pmp_euro) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) "
+            "INSERT INTO stock_mag (id_mag, id_piece, designation, designation_normalisee, "
+            "nature_libelle, date_extraction, categorie, "
+            "stock_physique, stock_reserve, seuil_min, pmp_euro) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) "
             "ON CONFLICT(id_mag, id_piece) DO UPDATE SET "
-            "designation = excluded.designation, date_extraction = excluded.date_extraction, "
+            "designation = excluded.designation, "
+            "designation_normalisee = excluded.designation_normalisee, "
+            "nature_libelle = excluded.nature_libelle, date_extraction = excluded.date_extraction, "
             "categorie = excluded.categorie, stock_physique = excluded.stock_physique, "
             "stock_reserve = excluded.stock_reserve, seuil_min = excluded.seuil_min, "
             "pmp_euro = excluded.pmp_euro",
@@ -398,6 +408,8 @@ def verifier(chemin_db: str, attendu: Dict[str, int]) -> bool:
 
     for requete, libelle, cle in [
         ("SELECT categorie, COUNT(*) AS n FROM stock_mag GROUP BY categorie", "Répartition par catégorie", "categorie"),
+        ("SELECT nature_libelle, COUNT(*) AS n FROM stock_mag GROUP BY nature_libelle "
+         "ORDER BY n DESC", "Nature des libellés (harmonisation)", "nature_libelle"),
         ("SELECT disponibilite, COUNT(*) AS n FROM catalogue GROUP BY disponibilite",
          "Répartition disponibilité", "disponibilite"),
         ("SELECT type_fabricant, COUNT(*) AS n FROM pieces WHERE type_fabricant IS NOT NULL "

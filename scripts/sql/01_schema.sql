@@ -28,6 +28,8 @@ CREATE TABLE stock_mag (
     id_mag          UUID NOT NULL REFERENCES magasin(id) ON DELETE CASCADE,
     id_piece        UUID NOT NULL REFERENCES pieces(id)  ON DELETE CASCADE,
     designation     TEXT NOT NULL,
+    designation_normalisee TEXT,
+    nature_libelle  TEXT CHECK (nature_libelle IN ('REEL', 'GENERIQUE', 'RENVOI', 'EQUIVALENT')),
     date_extraction DATE NOT NULL DEFAULT CURRENT_DATE,
     categorie       TEXT CHECK (categorie IN ('AUTO', 'MOTO')),
     stock_physique  INTEGER NOT NULL DEFAULT 0 CHECK (stock_physique >= 0),

@@ -7,9 +7,12 @@ designation and says so explicitly.
 """
 from __future__ import annotations
 
+from functools import lru_cache
+
 from ..config import RULES_VERSION
 from ..errors import ApiError
 from ..persistence import db_store as store
+from .libelles import correspond, harmoniser
 from ..schemas.models import (
     Category,
     Equivalents,
@@ -21,6 +24,13 @@ from ..schemas.models import (
     PartSummary,
     StoreStock,
 )
+
+
+@lru_cache(maxsize=None)
+def _label_key(description: str) -> str:
+    """Comparison key of a designation (see `libelles.py`): abbreviations
+    expanded, typos fixed, accents and stop words removed."""
+    return harmoniser(description).cle
 
 
 class PartNotFound(Exception):
@@ -153,7 +163,11 @@ def search(
             haystacks = [part_id.lower(), description.lower()]
             if own is not None:
                 haystacks.extend(v.lower() for v in own.compatible_vehicle_ids)
-            if not any(needle in h for h in haystacks):
+            # Exact substring first, then the harmonised label: « plaq av » finds
+            # « PLAQUETTE FREIN AV … » and « PLAQUETTE DE FREIN AVANT … ».
+            if not any(needle in h for h in haystacks) and not (
+                description and correspond(text, _label_key(description))
+            ):
                 continue
         matched.append(part_id)
 
