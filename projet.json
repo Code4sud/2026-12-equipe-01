@@ -6,5 +6,12 @@
   "stack": ["Python","FastAPI", "HTML", "JavaScript"],
   "demo": "https://code4sud.github.io/2026-12-equipe-01/",
   "video": "Stockop.mp4",
-  "captures": []
+  "captures": [
+    "01-tableau-de-bord.png",
+    "02-recherche-cascade.png",
+    "03-alertes-ruptures.png",
+    "04-previsions-besoins.png",
+    "05-stocks-dormants.png",
+    "06-stock-magasin.png"
+  ]
 }
