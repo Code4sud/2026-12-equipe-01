@@ -45,7 +45,7 @@ def test_stores_lists_the_three_referential_stores():
     body = r.json()
     assert [s["store_id"] for s in body["items"]] == ["MAG_01", "MAG_02", "MAG_03"]
     assert body["meta"]["data_date"] == "2026-12-09"
-    assert body["meta"]["rules_version"] == "1.1"
+    assert body["meta"]["rules_version"] == "1.2"
 
 
 def test_store_manager_only_sees_his_own_store():
@@ -135,7 +135,7 @@ def test_part_sheet_exposes_stock_and_vehicles():
     assert body["compatible_vehicle_ids"] == ["VEH_AUTO_13", "VEH_AUTO_19"]
     assert body["stock"]["available_stock"] == 26.0
     assert body["stock"]["min_threshold"] == 13.0
-    assert body["meta"]["rules_version"] == "1.1"
+    assert body["meta"]["rules_version"] == "1.2"
 
 
 def test_part_sheet_without_stock_in_that_store_has_null_stock():

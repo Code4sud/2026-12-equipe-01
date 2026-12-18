@@ -9,6 +9,8 @@ from ..config import (
     CONSUMPTION_WINDOW_DAYS,
     DEMO_PASSWORDS,
     DEMO_USERS,
+    DORMANT_DEFAULT_THRESHOLD_MONTHS,
+    DORMANT_DEMAND_WINDOW_DAYS,
     DORMANT_THRESHOLDS_MONTHS,
     RULES_VERSION,
     SCORE_WEIGHTS,
@@ -183,6 +185,37 @@ def get_rules(user: CurrentUser) -> RulesConfig:
             FormulaRule(
                 name="forecast_value",
                 expression="forecast_mu * horizon_months",
+            ),
+            FormulaRule(
+                name="dormant_age",
+                expression=(
+                    "mois_revolus(derniere SORTIE du couple, data_date) ; si aucune sortie, "
+                    "mois_revolus(premier mouvement du pipeline, data_date) : plancher ; "
+                    "dormant si >= threshold_months "
+                    f"(defaut {DORMANT_DEFAULT_THRESHOLD_MONTHS})"
+                ),
+            ),
+            FormulaRule(
+                name="dormant_tied_up_value",
+                expression="physical_stock * weighted_avg_cost_eur",
+            ),
+            FormulaRule(
+                name="dormant_redistribution",
+                expression=(
+                    "recepteur si sortie(groupe, "
+                    f"{DORMANT_DEMAND_WINDOW_DAYS} j) et recepteur en tension "
+                    "(available_stock < max(safety_stock, min_threshold)) "
+                    "et max(0, available_stock - max(safety_stock, min_threshold)) > 0 ; "
+                    "cession = min(cessible, besoin)"
+                ),
+            ),
+            FormulaRule(
+                name="dormant_demand_window",
+                expression=(
+                    "sorties sur "
+                    f"{DORMANT_DEMAND_WINDOW_DAYS} jours glissants avant data_date, "
+                    "pour la reference ou un equivalent, dans un autre magasin"
+                ),
             ),
             FormulaRule(
                 name="forecast_interval",

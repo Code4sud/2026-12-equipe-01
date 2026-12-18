@@ -260,7 +260,18 @@ paths:
       summary: Stocks dormants et redistribution suggérée
       description: |
         Références sans sortie depuis 6, 12 ou 24 mois (scénario 4 du jury), avec la valeur immobilisée
-        (PMP × quantité) et, si possible, un magasin actif sur la référence pour la redistribuer.
+        (PMP × quantité) et, si possible, un magasin où la redistribuer.
+
+        Une ligne est dormante si `months_without_outbound` atteint `threshold_months`. Sans sortie connue,
+        le mois de départ est celui du premier mouvement du pipeline (plancher), jamais la date du jour.
+
+        La redistribution suggérée n'est rendue que si trois conditions sont réunies : un magasin a des
+        sorties sur la référence ou un équivalent dans les 365 derniers jours, ce magasin est en tension
+        (`available_stock` sous `max(stock de sécurité, seuil minimum)`), et le magasin cédant est
+        cessionnaire (`available_stock` au-dessus de ce même plancher). Le `reason` chiffre la demande,
+        la quantité cessible et la quantité proposée.
+
+        Un `threshold_months` hors de `[6, 12, 24]` est refusé en 400 `invalid_threshold`.
       x-priority: P1
       x-roles: [store_manager, central_manager]
       parameters:
@@ -268,7 +279,7 @@ paths:
           in: query
           required: false
           schema: { type: integer, enum: [6, 12, 24], default: 12 }
-          description: Durée minimale sans sortie, en mois.
+          description: Durée minimale sans sortie, en mois. Toute valeur hors enum est refusée en 400 `invalid_threshold`.
         - { $ref: "#/components/parameters/StoreIdQuery" }
         - { $ref: "#/components/parameters/CategoryQuery" }
         - { $ref: "#/components/parameters/PageQuery" }
@@ -279,6 +290,7 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/DormantList" }
+        "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
 
@@ -1207,10 +1219,13 @@ components:
         months_without_outbound: { type: integer }
         quantity: { type: number }
         weighted_avg_cost_eur: { type: number }
-        tied_up_value_excl_tax: { type: number, description: "PMP × quantité." }
+        tied_up_value_excl_tax: { type: number, description: "PMP × quantité, arrondi à 2 décimales." }
         redistribution:
           type: [object, "null"]
-          description: Magasin actif sur la référence (ou un équivalent) où redistribuer.
+          description: |
+            Magasin à réapprovisionner par cession, présent seulement si le receveur est en tension, a des
+            sorties sur la référence ou un équivalent dans les 365 derniers jours, et si le magasin cédant
+            peut céder (stock disponible au-dessus de max(stock de sécurité, seuil minimum)).
           properties:
             target_store_id: { type: string }
             reason: { type: string }

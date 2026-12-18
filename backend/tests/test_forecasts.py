@@ -184,7 +184,7 @@ def test_meta_carries_date_sources_and_rules():
     r = client.get("/api/v1/forecasts?store_id=MAG_01&horizon=1", headers=_headers(CENTRAL))
     meta = r.json()["meta"]
     assert meta["data_date"] == "2026-12-09"
-    assert meta["rules_version"] == "1.1"
+    assert meta["rules_version"] == "1.2"
     assert "mouvements_stocks.csv" in meta["sources"]
     assert "stocks_magasins.csv" not in meta["sources"]  # not read without a category filter
 

@@ -205,7 +205,7 @@ def test_trace_is_stored_and_read_back_identical():
     )
     assert again.status_code == 200
     assert again.json() == created
-    assert created["meta"]["rules_version"] == "1.1"
+    assert created["meta"]["rules_version"] == "1.2"
     assert created["meta"]["data_date"] == "2026-12-09"
     assert len(created["meta"]["sources"]) == 5
 
