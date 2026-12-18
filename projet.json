@@ -4,7 +4,7 @@
   "description": "Nous voulons répondre au besoin d'aide à la décision, en anticipant et gérant les stocks (ruptures, dormeurs) entre 3 magasins de pièces détachées.\n\nUn outil de supervision qui permet aux responsables de magasin et au gestionnaire central d'avoir un oeil sur leur stock, de pouvoir comparer la pertinence d'un transfert depuis un autre magasin et une commande fournisseur, et aussi d'avoir un ensemble de prévisions (rupture, stock dormant). Tout cela accomapgnée d'un assistant IA.",
   "ecoles": ["Epitech", "Simplon"],
   "stack": ["Python","FastAPI", "HTML", "JavaScript"],
-  "demo": "",
+  "demo": "https://code4sud.github.io/2026-12-equipe-01/",
   "video": "",
   "captures": []
 }
