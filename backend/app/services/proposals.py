@@ -1,36 +1,58 @@
 """Human validation: turn a trace option into a proposal, then decide on it.
 
-The scope stops here: a proposal is approved or rejected by a person, and no
-order or transfer is ever executed by the API.
+A transfer is a request from one store to another: the requesting store
+creates it, the DONOR store (or the central manager) approves or rejects it.
+Approval moves the stock between the two stores in the same transaction as
+the decision (see persistence/proposals_store.py).
+
+A supplier order stays a decision of the requesting store: approving it
+places no order, it is only recorded.
 """
 from __future__ import annotations
 
-import threading
 import uuid
 from datetime import datetime, timezone
+from typing import Literal
 
 from ..deps import enforce_store_scope
 from ..errors import ApiError
+from ..persistence.proposals_store import (
+    MemoryProposalStore,
+    PostgresProposalStore,
+    ProposalStore,
+)
 from ..schemas.models import (
     DecisionBody,
     HistoryEvent,
     HistoryItem,
     Proposal,
     ProposalCreate,
+    ProposalList,
     ProposalStatus,
     ProposalType,
     RejectBody,
+    Role,
     User,
 )
 from . import cascade as cascade_service
 
-_PROPOSALS: dict[str, Proposal] = {}
-_PROPOSALS_LOCK = threading.Lock()
+_STORE: ProposalStore = PostgresProposalStore()
+
+
+def use_store(store: ProposalStore) -> None:
+    """Swap the storage (tests use `MemoryProposalStore`)."""
+    global _STORE
+    _STORE = store
+
+
+def use_memory_store() -> MemoryProposalStore:
+    store = MemoryProposalStore()
+    use_store(store)
+    return store
 
 
 def clear_proposals() -> None:
-    with _PROPOSALS_LOCK:
-        _PROPOSALS.clear()
+    _STORE.clear()
 
 
 def _now() -> datetime:
@@ -141,25 +163,77 @@ def create_proposal(user: User, body: ProposalCreate) -> Proposal:
             )
         ],
     )
-    with _PROPOSALS_LOCK:
-        _PROPOSALS[proposal.proposal_id] = proposal
+    _STORE.add(proposal)
     return proposal
 
 
-def _get(proposal_id: str) -> Proposal:
-    with _PROPOSALS_LOCK:
-        proposal = _PROPOSALS.get(proposal_id)
+def _can_read(user: User, proposal: Proposal) -> bool:
+    if user.role is Role.CENTRAL_MANAGER:
+        return True
+    if proposal.requesting_store_id == user.store_id:
+        return True
+    return proposal.type is ProposalType.TRANSFER and proposal.source_id == user.store_id
+
+
+def get_proposal(user: User, proposal_id: str) -> Proposal:
+    proposal = _STORE.get(proposal_id)
     if proposal is None:
         raise ApiError(
             404, "proposal_not_found", "Proposition introuvable.", {"proposal_id": proposal_id}
         )
+    if not _can_read(user, proposal):
+        raise ApiError(
+            403,
+            "forbidden_scope",
+            "Un responsable de magasin ne peut consulter que les propositions de son magasin.",
+        )
     return proposal
 
 
-def get_proposal(user: User, proposal_id: str) -> Proposal:
-    proposal = _get(proposal_id)
+def list_proposals(
+    user: User,
+    box: Literal["incoming", "outgoing"] | None,
+    status: ProposalStatus | None,
+) -> ProposalList:
+    """Requests received (transfers asked FROM my store) or sent (BY my store).
+
+    The central manager sees every proposal; `box` then filters nothing.
+    """
+    items = [p for p in _STORE.list() if _can_read(user, p)]
+    if user.role is Role.STORE_MANAGER and box == "incoming":
+        items = [
+            p for p in items
+            if p.type is ProposalType.TRANSFER and p.source_id == user.store_id
+        ]
+    elif user.role is Role.STORE_MANAGER and box == "outgoing":
+        items = [p for p in items if p.requesting_store_id == user.store_id]
+    if status is not None:
+        items = [p for p in items if p.status is status]
+    items.sort(key=lambda p: p.created_at, reverse=True)
+    pending_incoming = sum(
+        1
+        for p in _STORE.list()
+        if p.status is ProposalStatus.PENDING
+        and p.type is ProposalType.TRANSFER
+        and (user.role is Role.CENTRAL_MANAGER or p.source_id == user.store_id)
+    )
+    return ProposalList(items=items, pending_incoming=pending_incoming)
+
+
+def _enforce_decider(user: User, proposal: Proposal) -> None:
+    """A transfer is decided by the donor store; a supplier order by the requester."""
+    if user.role is Role.CENTRAL_MANAGER:
+        return
+    if proposal.type is ProposalType.TRANSFER:
+        if proposal.source_id != user.store_id:
+            raise ApiError(
+                403,
+                "forbidden_scope",
+                f"Seul le magasin cédant ({proposal.source_id}) peut accepter ou refuser "
+                "cette demande de transfert.",
+            )
+        return
     enforce_store_scope(user, proposal.requesting_store_id)
-    return proposal
 
 
 def _decide(
@@ -169,19 +243,16 @@ def _decide(
     event: HistoryEvent,
     comment: str | None,
 ) -> Proposal:
-    """Read, check and write under ONE lock: a decision cannot be applied twice.
+    """Check and write in one storage step: a decision cannot be applied twice."""
 
-    Two concurrent validations of the same proposal would otherwise both see
-    `pending` and both journal an approval, which is exactly what a decision
-    trace must never show.
-    """
-    with _PROPOSALS_LOCK:
-        proposal = _PROPOSALS.get(proposal_id)
-        if proposal is None:
+    def decision(proposal: Proposal) -> Proposal:
+        if not _can_read(user, proposal):
             raise ApiError(
-                404, "proposal_not_found", "Proposition introuvable.", {"proposal_id": proposal_id}
+                403,
+                "forbidden_scope",
+                "Un responsable de magasin ne peut agir que pour son propre magasin.",
             )
-        enforce_store_scope(user, proposal.requesting_store_id)
+        _enforce_decider(user, proposal)
         if proposal.status is not ProposalStatus.PENDING:
             raise ApiError(
                 409,
@@ -190,7 +261,7 @@ def _decide(
                 {"proposal_id": proposal_id, "status": proposal.status.value},
             )
         decided_at = _now()
-        updated = proposal.model_copy(
+        return proposal.model_copy(
             update={
                 "status": new_status,
                 "decided_by": user.id,
@@ -207,8 +278,8 @@ def _decide(
                 ],
             }
         )
-        _PROPOSALS[proposal_id] = updated
-    return updated
+
+    return _STORE.decide(proposal_id, decision)
 
 
 def validate_proposal(user: User, proposal_id: str, body: DecisionBody | None) -> Proposal:

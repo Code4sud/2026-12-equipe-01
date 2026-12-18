@@ -85,7 +85,7 @@ def test_questions_reach_a_real_backend_route(question, route):
 
 
 def test_store_manager_cannot_read_another_store_alerts_through_assistant():
-    context = call_backend("Quelles sont les alertes à MAG_02 ?", DEMO_USERS["demo_manager"])
+    context = call_backend("Quelles sont les alertes à MAG_02 ?", DEMO_USERS["demo_mag01"])
 
     assert context["result"]["status"] == "backend_error"
     assert context["result"]["error"]["code"] == "forbidden_scope"
@@ -101,7 +101,7 @@ def test_cascade_asks_for_missing_parameters_without_running_backend():
 def test_part_manager_cannot_use_assistant_to_access_another_store():
     context = call_backend(
         "J'ai besoin de 4 pièces 0001-00207 à MAG_02, lance la cascade.",
-        DEMO_USERS["demo_manager"],
+        DEMO_USERS["demo_mag01"],
     )
 
     assert context["result"]["status"] == "backend_error"

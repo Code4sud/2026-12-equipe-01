@@ -59,15 +59,29 @@ TOKEN_SECRET = os.getenv("JWT_SECRET", "dev-secret-a-changer-en-production")
 TOKEN_TTL_SECONDS = int(os.getenv("TOKEN_TTL_SECONDS", "28800"))
 DATABASE_URL = os.getenv("DATABASE_URL", "")
 
-# Demo accounts (hackathon): one per profile.
-# Passwords can be overridden through environment variables.
+# Demo accounts (hackathon): one store manager per store, plus the central manager.
+# Login is `demo_mag01`, `demo_mag02`... Passwords can be overridden through
+# environment variables: DEMO_PASSWORD_MAG_01 for one store, otherwise
+# DEMO_PASSWORD_MANAGER for every store, and DEMO_PASSWORD_CENTRAL.
+DEMO_STORE_IDS = ["MAG_01", "MAG_02", "MAG_03"]
+_DEFAULT_DEMO_PASSWORD = "motdepasse_demo"
+_STORE_PASSWORD = os.getenv("DEMO_PASSWORD_MANAGER", _DEFAULT_DEMO_PASSWORD)
+
+
+def _store_login(store_id: str) -> str:
+    return "demo_" + store_id.lower().replace("_", "")
+
+
 DEMO_USERS: dict[str, User] = {
-    "demo_manager": User(
-        id="u_demo_resp",
-        name="Responsable MAG_01",
-        role=Role.STORE_MANAGER,
-        store_id="MAG_01",
-    ),
+    **{
+        _store_login(store_id): User(
+            id=f"u_demo_resp_{store_id.lower()}",
+            name=f"Responsable {store_id}",
+            role=Role.STORE_MANAGER,
+            store_id=store_id,
+        )
+        for store_id in DEMO_STORE_IDS
+    },
     "demo_central": User(
         id="u_demo_central",
         name="Gestionnaire central",
@@ -76,6 +90,9 @@ DEMO_USERS: dict[str, User] = {
     ),
 }
 DEMO_PASSWORDS: dict[str, str] = {
-    "demo_manager": os.getenv("DEMO_PASSWORD_MANAGER", "motdepasse_demo"),
-    "demo_central": os.getenv("DEMO_PASSWORD_CENTRAL", "motdepasse_demo"),
+    **{
+        _store_login(store_id): os.getenv(f"DEMO_PASSWORD_{store_id}", _STORE_PASSWORD)
+        for store_id in DEMO_STORE_IDS
+    },
+    "demo_central": os.getenv("DEMO_PASSWORD_CENTRAL", _DEFAULT_DEMO_PASSWORD),
 }

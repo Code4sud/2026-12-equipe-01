@@ -554,6 +554,13 @@ class Proposal(BaseModel):
     history: list[HistoryItem]
 
 
+
+class ProposalList(BaseModel):
+    items: list[Proposal]
+    pending_incoming: int = Field(
+        ..., description="Demandes de transfert en attente que l'utilisateur peut accepter ou refuser."
+    )
+
 # ---------- Assistant ----------
 class Conversation(BaseModel):
     conversation_id: str

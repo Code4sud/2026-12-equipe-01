@@ -633,6 +633,33 @@ paths:
         "404": { $ref: "#/components/responses/NotFound" }
 
   /proposals:
+    get:
+      tags: ["Page 2 · Human validation"]
+      operationId: listProposals
+      summary: Demandes reçues (à valider) ou envoyées par mon magasin
+      description: |
+        `box=incoming` : demandes de transfert adressées au magasin de l'utilisateur, qu'il accepte ou refuse.
+        `box=outgoing` : demandes envoyées par son magasin, avec leur statut. Le gestionnaire central voit
+        toutes les propositions. `pending_incoming` compte les demandes de transfert en attente que
+        l'utilisateur peut décider.
+      x-priority: P0
+      x-roles: [store_manager, central_manager]
+      parameters:
+        - name: box
+          in: query
+          required: false
+          schema: { type: string, enum: [incoming, outgoing] }
+        - name: status
+          in: query
+          required: false
+          schema: { type: string, enum: [pending, approved, rejected] }
+      responses:
+        "200":
+          description: Propositions, les plus récentes d'abord.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProposalList" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
     post:
       tags: ["Page 2 · Human validation"]
       operationId: createProposal
@@ -686,12 +713,15 @@ paths:
     post:
       tags: ["Page 2 · Human validation"]
       operationId: validateProposal
-      summary: Valider une proposition (décision humaine)
+      summary: Valider une proposition (décision humaine ; un transfert déplace le stock)
       description: |
-        Passe la proposition à `approved` : c'est la décision humaine exigée par le brief. Le périmètre
-        s'arrête là : aucun achat ni transfert n'est déclenché, et la réponse du magasin cédant est hors cadre.
-        La proposition est validée par l'utilisateur dans son périmètre (son magasin pour un responsable de
-        magasin, le consolidé pour le gestionnaire central). L'utilisateur et l'horodatage sont journalisés.
+        Passe la proposition à `approved` : c'est la décision humaine exigée par le brief.
+        Un **transfert** est accepté par le magasin cédant (`source_id`) ou le gestionnaire central ; dans la
+        même transaction, le stock physique du cédant baisse, celui du demandeur monte, et une sortie et une
+        entrée sont écrites dans les mouvements. Stock disponible insuffisant chez le cédant : 409
+        `insufficient_stock`, rien n'est modifié.
+        Une **commande fournisseur** est validée par le magasin demandeur ; aucun achat n'est passé.
+        L'utilisateur et l'horodatage sont journalisés.
       x-priority: P0
       x-roles: [store_manager, central_manager]
       parameters:
@@ -717,7 +747,9 @@ paths:
       tags: ["Page 2 · Human validation"]
       operationId: rejectProposal
       summary: Rejeter une proposition
-      description: Passe la proposition à `rejected`. Un commentaire est obligatoire.
+      description: |
+        Passe la proposition à `rejected`. Un commentaire est obligatoire. Un transfert est refusé par le
+        magasin cédant ou le gestionnaire central ; aucun stock n'est modifié.
       x-priority: P0
       x-roles: [store_manager, central_manager]
       parameters:
@@ -1595,6 +1627,14 @@ components:
       required: [comment]
       properties:
         comment: { type: string, minLength: 1, maxLength: 500 }
+    ProposalList:
+      type: object
+      required: [items, pending_incoming]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/Proposal" }
+        pending_incoming: { type: integer, minimum: 0 }
     Proposal:
       type: object
       description: Dernière étape du périmètre. Aucune exécution, aucune réponse du magasin cédant.

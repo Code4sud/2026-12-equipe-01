@@ -10,7 +10,7 @@ from app.services import cascade as cascade_service
 client = TestClient(app)
 
 CENTRAL = {"username": "demo_central", "password": "motdepasse_demo"}
-MANAGER = {"username": "demo_manager", "password": "motdepasse_demo"}
+MANAGER = {"username": "demo_mag01", "password": "motdepasse_demo"}
 
 
 def _token(creds: dict) -> str:

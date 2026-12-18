@@ -37,7 +37,7 @@ def test_health_is_public_and_honest():
 def test_login_and_profile():
     r = client.post(
         "/api/v1/auth/login",
-        json={"username": "demo_manager", "password": "motdepasse_demo"},
+        json={"username": "demo_mag01", "password": "motdepasse_demo"},
     )
     assert r.status_code == 200
     token = r.json()["access_token"]
@@ -46,10 +46,21 @@ def test_login_and_profile():
     assert profile.json()["store_id"] == "MAG_01"
 
 
+def test_one_manager_account_per_store():
+    for store_id, other in (("MAG_01", "MAG_02"), ("MAG_02", "MAG_03"), ("MAG_03", "MAG_01")):
+        login = "demo_" + store_id.lower().replace("_", "")
+        r = client.post("/api/v1/auth/login", json={"username": login, "password": "motdepasse_demo"})
+        assert r.status_code == 200
+        user = r.json()["user"]
+        assert user["role"] == "store_manager" and user["store_id"] == store_id
+        headers = {"Authorization": f"Bearer {r.json()['access_token']}"}
+        assert client.get(f"/api/v1/alerts?store_id={other}", headers=headers).status_code == 403
+
+
 def test_wrong_password_is_rejected():
     r = client.post(
         "/api/v1/auth/login",
-        json={"username": "demo_manager", "password": "faux"},
+        json={"username": "demo_mag01", "password": "faux"},
     )
     assert r.status_code == 401
 
@@ -61,7 +72,7 @@ def test_protected_route_without_token():
 def test_store_scope_isolation():
     token = client.post(
         "/api/v1/auth/login",
-        json={"username": "demo_manager", "password": "motdepasse_demo"},
+        json={"username": "demo_mag01", "password": "motdepasse_demo"},
     ).json()["access_token"]
     r = client.get("/api/v1/alerts?store_id=MAG_02", headers={"Authorization": f"Bearer {token}"})
     assert r.status_code == 403

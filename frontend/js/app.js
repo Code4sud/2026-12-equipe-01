@@ -26,7 +26,8 @@ const pages = {
   stocks: ['Stocks du réseau', 'Consultez les disponibilités des pièces par magasin.'],
   alertes: ['Alertes et ruptures', 'Les ruptures anticipées, classées par criticité.'],
   previsions: ['Prévisions des besoins', 'Estimez les besoins à 1, 3 et 6 mois à partir de l’historique des sorties.'],
-  dormants: ['Stocks dormants', 'Repérez les pièces immobilisées et leur potentiel de redistribution.']
+  dormants: ['Stocks dormants', 'Repérez les pièces immobilisées et leur potentiel de redistribution.'],
+  transferts: ['Demandes de transfert', 'Acceptez ou refusez les demandes des autres magasins, et suivez les vôtres.']
 };
 
 function navigate() {
@@ -51,6 +52,7 @@ function navigate() {
   else if (key === 'alertes') renderAlerts(ticket);
   else if (key === 'previsions') renderForecasts(ticket);
   else if (key === 'dormants') renderDormants(ticket);
+  else if (key === 'transferts') renderTransfers(ticket);
 }
 
 function applyProfile() {
@@ -78,6 +80,7 @@ async function refreshAlertBadge() {
 }
 
 let disposeAssistant = null;
+let transferBadgeTimer = null;
 async function boot(user) {
   appState.user = user;
   const stores = await api('/stores');
@@ -88,12 +91,17 @@ async function boot(user) {
   resetSearch();
   if (!location.hash) location.hash = 'dashboard'; else navigate();
   refreshAlertBadge();
+  refreshTransferBadge();
+  clearInterval(transferBadgeTimer);
+  // Une demande envoyée par un autre magasin apparaît sans recharger la page.
+  transferBadgeTimer = setInterval(() => { if (appState.user) refreshTransferBadge(); }, 30000);
   disposeAssistant?.();
   disposeAssistant = initializeAssistant();
 }
 
 function showLogin(message = '') {
   appState.user = null;
+  clearInterval(transferBadgeTimer);
   disposeAssistant?.();
   disposeAssistant = null;
   document.body.classList.add('logged-out');

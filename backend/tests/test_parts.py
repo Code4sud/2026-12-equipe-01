@@ -11,7 +11,9 @@ from app.services import proposals as proposals_service
 client = TestClient(app)
 
 CENTRAL = {"username": "demo_central", "password": "motdepasse_demo"}
-MANAGER = {"username": "demo_manager", "password": "motdepasse_demo"}
+MANAGER = {"username": "demo_mag01", "password": "motdepasse_demo"}
+DONOR = {"username": "demo_mag03", "password": "motdepasse_demo"}
+OTHER = {"username": "demo_mag02", "password": "motdepasse_demo"}
 
 
 def _headers(creds: dict) -> dict:
@@ -21,6 +23,8 @@ def _headers(creds: dict) -> dict:
 
 @pytest.fixture(autouse=True)
 def _clean_stores():
+    # In memory: the tests never write proposals or stock moves to the database.
+    proposals_service.use_memory_store()
     cascade_service.clear_traces()
     proposals_service.clear_proposals()
     yield
@@ -255,8 +259,7 @@ def test_validate_proposal_is_a_human_decision_and_traceable():
     assert [h["event"] for h in body["history"]] == ["created", "approved"]
 
 
-def test_validate_proposal_accepts_no_body_and_ends_at_the_decision():
-    """No execution: the proposal just turns `approved`, nothing else is created."""
+def test_validate_proposal_accepts_no_body():
     trace = _trace()
     created = client.post(
         "/api/v1/proposals",
@@ -331,3 +334,65 @@ def test_supplier_order_proposal_uses_the_offer_prices():
     assert body["type"] == "supplier_order"
     assert body["total_cost_excl_tax"] == offer["total_price_excl_tax"]
     assert body["quantity"] == offer["ordered_quantity"]
+
+
+# ---------- Transfer requests between stores ----------
+def _transfer_request(creds: dict = MANAGER) -> dict:
+    trace = _trace(creds)
+    r = client.post(
+        "/api/v1/proposals",
+        headers=_headers(creds),
+        json={"trace_id": trace["trace_id"], "option": "transfer", "source_id": "MAG_03"},
+    )
+    assert r.status_code == 201
+    return r.json()
+
+
+def test_transfer_request_reaches_the_donor_store_inbox():
+    created = _transfer_request()
+    incoming = client.get("/api/v1/proposals?box=incoming", headers=_headers(DONOR)).json()
+    assert [p["proposal_id"] for p in incoming["items"]] == [created["proposal_id"]]
+    assert incoming["pending_incoming"] == 1
+    outgoing = client.get("/api/v1/proposals?box=outgoing", headers=_headers(MANAGER)).json()
+    assert [p["proposal_id"] for p in outgoing["items"]] == [created["proposal_id"]]
+    assert outgoing["pending_incoming"] == 0
+    # A store outside the transfer sees nothing of it.
+    assert client.get("/api/v1/proposals", headers=_headers(OTHER)).json()["items"] == []
+    url = f"/api/v1/proposals/{created['proposal_id']}"
+    assert client.get(url, headers=_headers(DONOR)).status_code == 200
+    assert client.get(url, headers=_headers(OTHER)).status_code == 403
+
+
+def test_only_the_donor_store_decides_a_transfer_and_approval_moves_stock():
+    created = _transfer_request()
+    pid = created["proposal_id"]
+    own = client.post(f"/api/v1/proposals/{pid}/validate", headers=_headers(MANAGER))
+    assert own.status_code == 403
+    assert client.post(f"/api/v1/proposals/{pid}/validate", headers=_headers(OTHER)).status_code == 403
+    assert proposals_service._STORE.applied_transfers == []
+
+    r = client.post(
+        f"/api/v1/proposals/{pid}/validate", headers=_headers(DONOR), json={"comment": "OK, départ demain"}
+    )
+    assert r.status_code == 200
+    assert r.json()["status"] == "approved"
+    assert r.json()["decided_by"] == "demo_mag03"
+    applied = proposals_service._STORE.applied_transfers
+    assert [(p.source_id, p.requesting_store_id, p.part_id, p.quantity) for p in applied] == [
+        ("MAG_03", "MAG_01", "0001-00207", 14.0)
+    ]
+    assert client.get("/api/v1/proposals?box=incoming", headers=_headers(DONOR)).json()[
+        "pending_incoming"
+    ] == 0
+
+
+def test_donor_store_can_refuse_a_transfer_without_moving_stock():
+    created = _transfer_request()
+    r = client.post(
+        f"/api/v1/proposals/{created['proposal_id']}/reject",
+        headers=_headers(DONOR),
+        json={"comment": "Pièces réservées pour un chantier"},
+    )
+    assert r.status_code == 200
+    assert r.json()["status"] == "rejected"
+    assert proposals_service._STORE.applied_transfers == []

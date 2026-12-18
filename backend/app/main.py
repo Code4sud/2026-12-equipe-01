@@ -19,7 +19,7 @@ from .routers import assistant, cascade, dashboard, parts, proposals, transverse
 
 DESCRIPTION = """API du démonstrateur STOCK-IA (hackathon, garages auto/moto du ministère de l'Intérieur).
 
-- **Une personne décide** : aucune route n'exécute un achat ou un transfert, seulement une proposition.
+- **Une personne décide** : aucun achat n'est passé ; un transfert ne déplace le stock qu'une fois accepté par le magasin cédant.
 - **Aucune invention** : tout chiffre vient du moteur déterministe, jamais du modèle de langage.
 - **Transparence** : chaque réponse calculée porte `meta` (date des données, sources, version des règles).
 - **IA maîtrisée** : l'assistant n'utilise que la plateforme et le SDK Oreus, en lecture seule.

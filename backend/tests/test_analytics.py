@@ -39,7 +39,7 @@ def test_alert_detail_carries_its_calculation():
 
 
 def test_store_manager_only_sees_own_alerts():
-    r = client.get("/api/v1/alerts", headers=_headers("demo_manager"))
+    r = client.get("/api/v1/alerts", headers=_headers("demo_mag01"))
     assert r.status_code == 200
     assert {item["store_id"] for item in r.json()["items"]} <= {"MAG_01"}
 
@@ -360,10 +360,10 @@ def test_dormant_contract_and_security():
         assert ok.json()["threshold_months"] == good
 
     assert client.get("/api/v1/dormant-stock").status_code == 401
-    forbidden = client.get("/api/v1/dormant-stock?store_id=MAG_02", headers=_headers("demo_manager"))
+    forbidden = client.get("/api/v1/dormant-stock?store_id=MAG_02", headers=_headers("demo_mag01"))
     assert forbidden.status_code == 403
     assert forbidden.json()["code"] == "forbidden_scope"
-    own = client.get("/api/v1/dormant-stock?page_size=200", headers=_headers("demo_manager")).json()
+    own = client.get("/api/v1/dormant-stock?page_size=200", headers=_headers("demo_mag01")).json()
     assert own["pagination"]["total"] == 301
     assert abs(own["total_value_excl_tax"] - 186927.19) <= 0.02
     assert {i["store_id"] for i in own["items"]} == {"MAG_01"}
@@ -472,7 +472,7 @@ def test_part_stocks_suppliers_and_movements():
     stocks = client.get("/api/v1/parts/0001-00207/stocks", headers=_headers()).json()
     assert stocks["total_available_stock"] == sum(i["available_stock"] for i in stocks["items"])
 
-    own = client.get("/api/v1/parts/0001-00207/stocks", headers=_headers("demo_manager")).json()
+    own = client.get("/api/v1/parts/0001-00207/stocks", headers=_headers("demo_mag01")).json()
     assert {i["store_id"] for i in own["items"]} == {"MAG_01"}
 
     suppliers = client.get(
@@ -488,6 +488,6 @@ def test_part_stocks_suppliers_and_movements():
 
 
 def test_suggestions_are_listed():
-    r = client.get("/api/v1/assistant/suggestions", headers=_headers("demo_manager"))
+    r = client.get("/api/v1/assistant/suggestions", headers=_headers("demo_mag01"))
     assert r.status_code == 200
     assert any("MAG_01" in q for q in r.json()["suggestions"])

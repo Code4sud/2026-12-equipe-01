@@ -154,8 +154,16 @@ def _answer_numbers(answer: str) -> Set[str]:
         answer,
         flags=re.IGNORECASE,
     )
-    numbers = re.findall(r"(?<![\w])[-+]?\d+(?:[.,]\d+)?(?![\w])", without_identifiers)
-    return {format(float(number.replace(",", ".")), ".15g") for number in numbers}
+    # French formatting groups thousands with a space, a no-break space or a
+    # narrow no-break space ("149 746,69 €"): read the group as one number.
+    numbers = re.findall(
+        r"(?<![\w])[-+]?(?:\d{1,3}(?:[ \u00a0\u202f]\d{3})+|\d+)(?:[.,]\d+)?(?![\w])",
+        without_identifiers,
+    )
+    return {
+        format(float(re.sub(r"[ \u00a0\u202f]", "", number).replace(",", ".")), ".15g")
+        for number in numbers
+    }
 
 
 async def _completion(

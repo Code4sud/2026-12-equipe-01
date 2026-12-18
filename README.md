@@ -18,7 +18,7 @@ cp -n .env.example .env
 
 API : http://localhost:8000/api/v1 · Documentation interactive : http://localhost:8000/docs
 Assistant IA : `POST /api/v1/assistant/chat` avec le même jeton Bearer que les autres routes.
-Deux comptes de démonstration : `demo_manager` (MAG_01) et `demo_central` (vue consolidée),
+Quatre comptes de démonstration : `demo_mag01`, `demo_mag02`, `demo_mag03` (un responsable par magasin) et `demo_central` (vue consolidée),
 mot de passe `motdepasse_demo` (surchargeable dans `.env`).
 
 Tests du contrat : `cd backend && .venv/bin/python -m pytest tests -q`
